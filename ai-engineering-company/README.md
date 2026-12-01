@@ -1,18 +1,18 @@
 # AI Engineering Company — Root Entrypoint Skill
 
-**The AI Engineering Company skill for Goose** — Your complete, agentic software development organization. Takes any feature request and delivers working, tested, deployed software through intelligent multi-skill orchestration.
+**Tool-agnostic root entrypoint skill** for Antigravity, Claude Code, Codex, OpenCode, Cursor, Goose, and other AI clients. Takes any feature request and delivers working, tested, deployed software through scope-tiered multi-skill orchestration.
 
 ---
 
 ## Quick Start
 
-### In Goose
-```bash
-# Load the full company (loads all 5 sub-skills automatically)
-load_skill("ai-engineering-company")
+### As a Native Skill (Antigravity, Claude Code, Codex, OpenCode, Goose)
+Symlink `ai-engineering-company` (and the 5 sub-skills) into your client's skills directory (e.g., `~/.gemini/config/skills/` for Antigravity, `~/.claude/skills/` for Claude Code).
 
-# Or use the full lifecycle orchestrator directly
-python skills/ai-engineering-company/scripts/full-lifecycle.py "Add real-time notifications with WebSocket" --auto-merge
+Or run the lifecycle orchestrator directly (non-interactive safe):
+```bash
+python3 ai-engineering-company/scripts/full-lifecycle.py --dry-run "Add real-time notifications with WebSocket"
+python3 ai-engineering-company/scripts/full-lifecycle.py --non-interactive --approve-gates "Add real-time notifications"
 ```
 
 ### In Any AI Tool

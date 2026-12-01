@@ -109,17 +109,25 @@ Handoff: → All skills (delegated subtasks with compressed context)
 
 ## 🚀 Quick Start: Build a Feature End-to-End
 
-### In Goose (All Skills Loaded)
+### Install as Agent Skills (Antigravity, Claude Code, Codex, OpenCode, Goose)
+Symlink or copy any skill folder (each contains `SKILL.md`, `references/`, `scripts/`, and `assets/`) into your AI client's skills directory:
 ```bash
-# Load the full company
-load_skill("product-engineering")
-load_skill("design-skill")
-load_skill("staff-engineer")
-load_skill("platform-engineer")
-load_skill("agentic-orchestration")
+# Antigravity (global)
+ln -sfn "$(pwd)/ai-engineering-company" ~/.gemini/config/skills/ai-engineering-company
+ln -sfn "$(pwd)/product-engineering"   ~/.gemini/config/skills/product-engineering
+ln -sfn "$(pwd)/design-skill"          ~/.gemini/config/skills/design-skill
+ln -sfn "$(pwd)/staff-engineer"        ~/.gemini/config/skills/staff-engineer
+ln -sfn "$(pwd)/platform-engineer"     ~/.gemini/config/skills/platform-engineer
+ln -sfn "$(pwd)/agentic-orchestration" ~/.gemini/config/skills/agentic-orchestration
 
-# Or they auto-trigger based on your request
+# Claude Code / Codex / OpenCode: symlink into ~/.claude/skills/, ~/.codex/skills/, or ~/.config/opencode/skills/
 ```
+
+### Scope-Tiered Execution (Cost & Latency Control)
+`ai-engineering-company` routes requests proportionally so simple tasks don't trigger heavy ceremony:
+- **Tier 1 (Fast-Path)**: Bugfixes / single-concern edits → route directly to 1 skill (`staff-engineer`, `design-skill`, or `platform-engineer`).
+- **Tier 2 (Feature)**: Multi-file features → concise plan (Human Gate 1) → 1–2 skills → targeted checks → Commit/PR Gate.
+- **Tier 3 (Full Lifecycle)**: Cross-cutting systems → full DAG via `agentic-orchestration` with compressed handoffs, weighted consensus, and 4 human gates.
 
 ### Example: "Add Real-Time Notifications"
 
@@ -167,43 +175,49 @@ load_skill("agentic-orchestration")
 ```
 skills/
 ├── README.md                    # ← YOU ARE HERE
+├── ai-engineering-company/      # Root orchestrator, routing, git/release lifecycle
+│   ├── SKILL.md
+│   ├── universal-prompt.md
+│   ├── references/ (4 files)
+│   ├── scripts/ (5 files)
+│   └── assets/templates/ (2 files)
+│
 ├── product-engineering/         # Product strategy, discovery, experiments
 │   ├── SKILL.md
 │   ├── universal-prompt.md
-│   ├── references/ (7 files)
-│   ├── scripts/ (6 files)
-│   ├── evals/ (4 files)
-│   └── assets/templates/ (5 files)
+│   ├── references/ (1 file)
+│   └── scripts/ (1 file)
 │
 ├── design-skill/                # UI/UX, tokens, accessibility, components
 │   ├── SKILL.md
 │   ├── universal-prompt.md
-│   ├── references/ (7 files)
+│   ├── references/ (9 files)
 │   ├── scripts/ (6 files)
 │   ├── evals/ (5 files)
-│   └── assets/templates/ (3 files)
+│   └── assets/ (4 files)
 │
 ├── staff-engineer/              # Code, architecture, security, performance
 │   ├── SKILL.md
 │   ├── universal-prompt.md
 │   ├── references/ (7 files)
-│   ├── scripts/ (7 files)
+│   ├── scripts/ (6 files)
+│   ├── tests/ (3 files)
 │   ├── evals/ (5 files)
 │   └── assets/templates/ (2 files)
 │
 ├── platform-engineer/           # IaC, K8s, CI/CD, observability, SRE
 │   ├── SKILL.md
 │   ├── universal-prompt.md
-│   ├── references/ (2 files + more coming)
-│   ├── scripts/ (3 files + more coming)
+│   ├── references/ (2 files)
+│   ├── scripts/ (3 files)
 │   ├── evals/ (2 files)
-│   └── assets/templates/ (5 files)
+│   └── assets/templates/ (4 files)
 │
 └── agentic-orchestration/       # Multi-agent workflows, consensus, HITL
     ├── SKILL.md
     ├── universal-prompt.md
-    ├── references/ (1 file + more coming)
-    ├── scripts/ (3 files + more coming)
+    ├── references/ (1 file)
+    ├── scripts/ (3 files)
     ├── evals/ (2 files)
     └── assets/templates/ (4 files)
 ```
