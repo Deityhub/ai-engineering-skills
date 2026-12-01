@@ -1285,6 +1285,9 @@ Examples:
     output_dir = Path(args.output)
 
     if args.interactive:
+        if not sys.stdin.isatty():
+            print("Error: --interactive requires a TTY. Pass --spec instead.", file=sys.stderr)
+            sys.exit(1)
         # Interactive mode
         name = args.name or input("Component name (e.g., PrimaryButton): ").strip()
         if not name:

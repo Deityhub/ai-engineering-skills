@@ -9,7 +9,7 @@ import json
 import os
 import sys
 from pathlib import Path
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Dict, Any, Optional
 from string import Template
 
@@ -64,12 +64,16 @@ def main():
     parser.add_argument("--context", required=True, help="Feature context/description")
     parser.add_argument("--template", choices=["feature", "experiment", "tech-debt", "migration"], default="feature")
     parser.add_argument("--output", "-o", help="Output file")
+    parser.add_argument("--json", help="JSON string or path to JSON file with PRD fields (non-interactive)")
     parser.add_argument("--interactive", action="store_true", help="Interactive mode")
     args = parser.parse_args()
 
     context = args.context
 
     if args.interactive:
+        if not sys.stdin.isatty():
+            print("Error: --interactive requires a TTY. Use --context or --json instead.", file=sys.stderr)
+            sys.exit(1)
         print("📝 Interactive PRD Generation")
         print("=" * 40)
         feature_name = input("Feature name: ").strip()
@@ -98,32 +102,39 @@ def main():
         dashboard_link = input("Metrics dashboard link: ").strip()
         retro_date = input("Retrospective date (YYYY-MM-DD): ").strip()
     else:
-        # Parse from context (simplified)
-        feature_name = context.split("\n")[0][:80]
-        problem = context
-        evidence = "TBD — add discovery insights"
-        assumptions = "TBD"
-        primary_metric = "Activation rate"
-        baseline = "25%"
-        target = "40%"
-        target_date = (datetime.now().replace(month=datetime.now().month+3)).strftime("%Y-%m-%d")
-        secondary_metrics = "Time to value, Feature adoption"
-        guardrail_metric = "Latency p99"
-        guardrail_threshold = "500ms"
-        in_scope = "- Core functionality\n- Basic UI\n- API endpoints"
-        out_of_scope = "- Advanced analytics\n- Mobile app (phase 2)"
-        user_stories = "As a user I want to [action] so that [benefit]"
-        adr_links = "TBD"
-        api_contracts = "TBD"
-        data_model = "TBD"
-        migration = "TBD"
-        risks = "Technical complexity|Medium|High|Spike first\nScope creep|High|Medium|Strict scope"
-        feature_flag = "feature-" + feature_name.lower().replace(" ", "-")
-        beta_percent = "5"
-        rollout_steps = "25/50/100"
-        review_date = (datetime.now().replace(month=datetime.now().month+1)).strftime("%Y-%m-%d")
-        dashboard_link = "https://dashboard.example.com"
-        retro_date = (datetime.now().replace(month=datetime.now().month+1, day=15)).strftime("%Y-%m-%d")
+        now = datetime.now()
+        overrides = {}
+        if args.json:
+            json_path = Path(args.json)
+            raw_json = json_path.read_text(encoding="utf-8") if json_path.exists() else args.json
+            overrides = json.loads(raw_json)
+
+        # Parse from context + optional JSON overrides
+        feature_name = overrides.get("feature_name", context.split("\n")[0][:80])
+        problem = overrides.get("problem", context)
+        evidence = overrides.get("evidence", "TBD — add discovery insights")
+        assumptions = overrides.get("assumptions", "TBD")
+        primary_metric = overrides.get("primary_metric", "Activation rate")
+        baseline = overrides.get("baseline", "25%")
+        target = overrides.get("target", "40%")
+        target_date = overrides.get("target_date", (now + timedelta(days=90)).strftime("%Y-%m-%d"))
+        secondary_metrics = overrides.get("secondary_metrics", "Time to value, Feature adoption")
+        guardrail_metric = overrides.get("guardrail_metric", "Latency p99")
+        guardrail_threshold = overrides.get("guardrail_threshold", "500ms")
+        in_scope = overrides.get("in_scope", "- Core functionality\n- Basic UI\n- API endpoints")
+        out_of_scope = overrides.get("out_of_scope", "- Advanced analytics\n- Mobile app (phase 2)")
+        user_stories = overrides.get("user_stories", "As a user I want to [action] so that [benefit]")
+        adr_links = overrides.get("adr_links", "TBD")
+        api_contracts = overrides.get("api_contracts", "TBD")
+        data_model = overrides.get("data_model", "TBD")
+        migration = overrides.get("migration", "TBD")
+        risks = overrides.get("risks", "Technical complexity|Medium|High|Spike first\nScope creep|High|Medium|Strict scope")
+        feature_flag = overrides.get("feature_flag", "feature-" + feature_name.lower().replace(" ", "-"))
+        beta_percent = str(overrides.get("beta_percent", "5"))
+        rollout_steps = overrides.get("rollout_steps", "25/50/100")
+        review_date = overrides.get("review_date", (now + timedelta(days=30)).strftime("%Y-%m-%d"))
+        dashboard_link = overrides.get("dashboard_link", "https://dashboard.example.com")
+        retro_date = overrides.get("retro_date", (now + timedelta(days=45)).strftime("%Y-%m-%d"))
 
     # Format risks table
     risk_lines = []

@@ -488,7 +488,7 @@ class PlanningPhase:
         plan.problem_statement += f"\n\n[Feedback v{plan.version-1}]: {feedback}"
         return plan
 
-    def present_plan_for_approval(self, plan: FeaturePlan) -> Dict:
+    def present_plan_for_approval(self, plan: FeaturePlan, non_interactive: bool = False, approve_gates: bool = False) -> Dict:
         """Present plan to human for approval with iteration loop."""
         print(f"\n{'='*60}")
         print(f"📋 FEATURE PLAN — Version {plan.version}")
@@ -525,6 +525,16 @@ class PlanningPhase:
         print(f"  [a] Approve - Finalize plan and proceed to implementation")
         print(f"  [r] Request Changes - Provide feedback for revision")
         print(f"  [x] Abort - Stop the lifecycle")
+
+        if non_interactive or getattr(HumanApprovalGate, "_non_interactive", False) or not sys.stdin.isatty():
+            if approve_gates or getattr(HumanApprovalGate, "_approve_gates", False):
+                plan.approved = True
+                return {"approved": True, "plan": plan}
+            return {
+                "approved": False,
+                "action": "checkpoint_pending",
+                "feedback": "Non-interactive mode: awaiting explicit human approval",
+            }
         
         while True:
             choice = input("\nYour decision [a/r/x]: ").strip().lower()
@@ -545,7 +555,7 @@ class HumanApprovalGate:
     """Handles human-in-the-loop approval gates with interactive prompts."""
 
     @staticmethod
-    def request_approval(gate_type: str, context: Dict, details: Dict = None) -> Dict:
+    def request_approval(gate_type: str, context: Dict, details: Dict = None, non_interactive: bool = False, approve_gates: bool = False) -> Dict:
         gate_labels = {
             "review_changes": "📝 REVIEW CHANGES BEFORE COMMIT",
             "review_pr": "📋 REVIEW PR BEFORE CREATION",
@@ -580,6 +590,15 @@ class HumanApprovalGate:
         print(f"  [a] Approve - Continue execution")
         print(f"  [r] Request Changes - Provide feedback, agent will revise")
         print(f"  [x] Abort - Stop the lifecycle")
+
+        if non_interactive or getattr(HumanApprovalGate, "_non_interactive", False) or not sys.stdin.isatty():
+            if approve_gates or getattr(HumanApprovalGate, "_approve_gates", False):
+                return {"approved": True, "action": "approve", "feedback": ""}
+            return {
+                "approved": False,
+                "action": "checkpoint_pending",
+                "feedback": "Non-interactive mode: awaiting explicit human approval",
+            }
         
         while True:
             choice = input("\nYour decision [a/r/x]: ").strip().lower()
@@ -1297,6 +1316,8 @@ def main():
     parser.add_argument("request", nargs="+", help="Feature request / problem statement")
     parser.add_argument("--auto-merge", action="store_true", help="Enable auto-merge on consensus")
     parser.add_argument("--dry-run", action="store_true", help="Show plan without executing")
+    parser.add_argument("--non-interactive", action="store_true", help="Do not block on stdin prompts")
+    parser.add_argument("--approve-gates", action="store_true", help="Pre-approve human gates in non-interactive mode")
     parser.add_argument("--repo", type=Path, help="Git repository path")
     parser.add_argument("--output", "-o", type=Path, help="Output JSON file")
     args = parser.parse_args()
@@ -1304,6 +1325,10 @@ def main():
     request = " ".join(args.request)
 
     orchestrator = LifecycleOrchestrator(args.repo)
+    if args.non_interactive:
+        # Ensure non-interactive flag is visible via stdin check / class attributes
+        HumanApprovalGate._non_interactive = True
+        HumanApprovalGate._approve_gates = args.approve_gates
     result = orchestrator.run(request, auto_merge=args.auto_merge, dry_run=args.dry_run)
 
     if args.output:
