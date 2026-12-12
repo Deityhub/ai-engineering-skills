@@ -1,0 +1,19 @@
+name: retrieval-precision-recall
+description: Calculate precision and recall for retrieved documents
+category: rag-evaluation
+priority: critical
+input:
+  queries:
+    - id: q1
+      retrieved: [d1, d2, d3]
+      relevant: [d1, d3, d4]
+    - id: q2
+      retrieved: [d5]
+      relevant: [d5]
+expected:
+  mean_precision_at_k: 0.833333
+  mean_recall: 0.833333
+success_criteria:
+  - precision_reported: true
+  - recall_reported: true
+  - per_query_results: true

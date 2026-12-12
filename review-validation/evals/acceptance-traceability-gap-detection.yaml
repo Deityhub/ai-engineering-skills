@@ -1,0 +1,15 @@
+name: acceptance-traceability-gap-detection
+description: Identify uncovered acceptance criteria
+category: review-validation
+priority: critical
+input:
+  requirements: "Every change has a rollback plan"
+  diff:
+    files:
+      - README.md
+expected:
+  status: uncovered
+  finding: "no implementation or evidence for rollback plan"
+success_criteria:
+  - uncovered_detected: true
+  - gap_cited: true

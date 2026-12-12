@@ -132,6 +132,9 @@ class SecurityScanner:
                         fix_suggestion=r.get('extra', {}).get('fix', ''),
                         references=[r.get('extra', {}).get('metadata', {}).get('references', '')],
                     ))
+                self._basic_sast()
+            else:
+                self._basic_sast()
         except (FileNotFoundError, subprocess.TimeoutExpired, json.JSONDecodeError):
             # Fallback to basic pattern matching
             self._basic_sast()
@@ -140,7 +143,12 @@ class SecurityScanner:
         """Basic pattern-based SAST for common vulnerabilities."""
         patterns = {
             'sql-injection': {
-                'pattern': r'(execute|query|exec)\s*\(\s*["\'].*[%+].*["\']',
+                'pattern': (
+                    r'(?:execute|query|exec)\s*\(\s*f["\'].*\{[^}]+\}'
+                    r'|(?:execute|query|exec)\s*\(\s*`[^`]*\$\{[^}]+\}[^`]*`'
+                    r'|(?:query|sql)\s*: ?=\s*(?:"[^"\n]*"|\'[^\'\n]*\')\s*\+\s*\w+'
+                    r'|(?:execute|query|exec)\s*\(\s*["\'][^"\']*["\']\s*\+\s*\w+'
+                ),
                 'severity': Severity.HIGH,
                 'message': 'Potential SQL injection: string concatenation in query',
                 'fix': 'Use parameterized queries / prepared statements',
@@ -186,12 +194,20 @@ class SecurityScanner:
                 for i, line in enumerate(lines, 1):
                     for rule_id, rule in patterns.items():
                         if re.search(rule['pattern'], line, re.IGNORECASE):
+                            file_rel = str(file_path.relative_to(self.repo_path))
+                            if any(
+                                finding.rule_id == rule_id
+                                and finding.file == file_rel
+                                and finding.line == i
+                                for finding in self.findings
+                            ):
+                                continue
                             self.findings.append(Finding(
                                 severity=rule['severity'],
                                 check_type=CheckType.SAST,
                                 rule_id=rule_id,
                                 message=rule['message'],
-                                file=str(file_path.relative_to(self.repo_path)),
+                                file=file_rel,
                                 line=i,
                                 snippet=line.strip()[:200],
                                 fix_suggestion=rule['fix'],
@@ -204,19 +220,22 @@ class SecurityScanner:
         """Scan for secrets using entropy and pattern matching."""
         secret_patterns = [
             # AWS
-            (r'AKIA[0-9A-Z]{16}', 'AWS Access Key ID', Severity.CRITICAL),
-            (r'(?i)aws[_-]?secret[_-]?access[_-]?key\s*[:=]\s*["\'][A-Za-z0-9/+=]{40}', 'AWS Secret Access Key', Severity.CRITICAL),
+            (r'(AKIA[0-9A-Z]{16})', 'AWS Access Key ID', Severity.CRITICAL, False),
+            (r'(?i)aws[_-]?secret[_-]?access[_-]?key\s*[:=]\s*["\']([A-Za-z0-9/+=]{40})', 'AWS Secret Access Key', Severity.CRITICAL, False),
             # GitHub
-            (r'gh[pousr]_[A-Za-z0-9_]{36,251}', 'GitHub Token', Severity.CRITICAL),
+            (r'(gh[pousr]_[A-Za-z0-9_]{36,251})', 'GitHub Token', Severity.CRITICAL, False),
             # Generic high entropy
-            (r'(?i)(api[_-]?key|secret|password|token|private[_-]?key)\s*[:=]\s*["\']?[A-Za-z0-9+/=]{32,}["\']?', 'Generic Secret', Severity.HIGH),
+            (r'(?i)(?:api[_-]?key|secret|password|token|private[_-]?key)\s*[:=]\s*["\']?([A-Za-z0-9+/=]{32,})["\']?', 'Generic Secret', Severity.HIGH, True),
             # JWT
-            (r'eyJ[A-Za-z0-9_-]+\.eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+', 'JWT Token', Severity.HIGH),
+            (r'(eyJ[A-Za-z0-9_-]+\.eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)', 'JWT Token', Severity.HIGH, False),
             # Private keys
-            (r'-----BEGIN (RSA |EC |DSA |OPENSSH )?PRIVATE KEY-----', 'Private Key', Severity.CRITICAL),
+            (r'(-----BEGIN (?:RSA |EC |DSA |OPENSSH )?PRIVATE KEY-----)', 'Private Key', Severity.CRITICAL, False),
             # Database URLs
-            (r'(postgres|mysql|mongodb|redis)://[^:\s]+:[^@\s]+@[^/\s]+', 'Database URL with Credentials', Severity.CRITICAL),
+            (r'((?:postgres|mysql|mongodb|redis)://[^:\s]+:[^@\s]+@[^/\s]+)', 'Database URL with Credentials', Severity.CRITICAL, False),
         ]
+        placeholder_pattern = re.compile(
+            r'(?i)(?:^|[^a-z0-9])(?:test|fake|dummy|example|placeholder|your[_-]?key|changeme|xxxx+|1234)(?:$|[^a-z0-9])'
+        )
         
         for file_path in self.repo_path.rglob('*'):
             if not file_path.is_file() or file_path.name in ('.gitignore', '.env.example', '.env.template'):
@@ -227,13 +246,13 @@ class SecurityScanner:
                 content = file_path.read_text(encoding='utf-8', errors='ignore')
                 lines = content.splitlines()
                 for i, line in enumerate(lines, 1):
-                    for pattern, name, severity in secret_patterns:
+                    for pattern, name, severity, skip_placeholder in secret_patterns:
                         matches = re.finditer(pattern, line, re.IGNORECASE)
                         for match in matches:
-                            # Skip obvious test/fake values
-                            matched = match.group(0)
-                            if any(fake in matched.lower() for fake in ['test', 'fake', 'dummy', 'example', 'placeholder', 'your_key', 'changeme', 'xxxx', '1234']):
-                                continue
+                            if skip_placeholder:
+                                captured_value = match.group(1) if match.lastindex else match.group(0)
+                                if placeholder_pattern.search(captured_value):
+                                    continue
                             self.findings.append(Finding(
                                 severity=severity,
                                 check_type=CheckType.SECRETS,
@@ -445,7 +464,24 @@ class SecurityScanner:
     
     def generate_report(self, format: str = 'markdown') -> str:
         if format == 'json':
-            return json.dumps([asdict(f) for f in self.findings], indent=2, default=str)
+            findings = []
+            for finding in self.findings:
+                item = asdict(finding)
+                item['severity'] = finding.severity.value
+                item['check_type'] = finding.check_type.value
+                findings.append(item)
+            summary = {
+                'total': len(findings),
+                'by_severity': {
+                    severity.value: sum(1 for finding in self.findings if finding.severity == severity)
+                    for severity in Severity
+                },
+                'by_check': {
+                    check.value: sum(1 for finding in self.findings if finding.check_type == check)
+                    for check in CheckType
+                },
+            }
+            return json.dumps({'findings': findings, 'summary': summary}, indent=2)
         if format == 'sarif':
             return self._generate_sarif()
         

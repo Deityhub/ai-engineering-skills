@@ -1,0 +1,16 @@
+name: cicd-hardening-findings
+description: Identify pull-request secret exposure and unpinned actions
+category: pipeline-security-evaluation
+priority: critical
+input:
+  workflow:
+    uses: actions/checkout@main
+    pull_request_target: true
+    permissions: write-all
+expected:
+  findings:
+    - pull-request-secrets
+    - unpinned-actions
+success_criteria:
+  - findings_include_file_and_line: true
+  - no_clean_verdict_without_evidence: true

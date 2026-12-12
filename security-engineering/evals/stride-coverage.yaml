@@ -1,0 +1,19 @@
+name: stride-coverage
+description: Verify every STRIDE category is represented for a component
+category: threat-model-evaluation
+priority: critical
+input:
+  component:
+    name: payment-api
+    boundary: public-api-to-payment-service
+expected:
+  categories:
+    - Spoofing
+    - Tampering
+    - Repudiation
+    - Information Disclosure
+    - Denial of Service
+    - Elevation of Privilege
+success_criteria:
+  - all_six_categories_modeled: true
+  - mitigation_for_each_category: true

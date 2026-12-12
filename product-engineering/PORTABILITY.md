@@ -26,37 +26,24 @@ All files in `/references/` are plain Markdown — readable anywhere:
 # PRD generation
 python3 scripts/generate-prd.py --context "Add real-time notifications" --template feature
 
-# Experiment design calculator
-python3 scripts/design-experiment.py --hypothesis "New onboarding increases activation" --metric activation_rate --mde 0.05
-
-# Prioritization (RICE/WSJF/Kano)
-python3 scripts/prioritize.py --framework rice --features features.csv
-
-# Metric hierarchy builder
-python3 scripts/define-metrics.py --north-star "Weekly active workspaces"
-
-# Weekly stakeholder update generator
-python3 scripts/weekly-update.py --github-org myorg --jira-project TEAM --mixpanel-project 12345
-
-# Team/product health check
-python3 scripts/health-check.py --team platform --quarter Q4
 ```
 
 ### Script Capabilities Without External Tools
 | Script | Fallback If Tool Missing |
 |--------|-------------------------|
 | `generate-prd.py` | Template-based, no external deps |
-| `design-experiment.py` | Built-in power analysis, sample size calculator |
-| `prioritize.py` | Pure Python RICE/WSJF/Kano implementations |
-| `define-metrics.py` | Template-based metric definitions |
-| `weekly-update.py` | Template-based, optional GitHub/Jira/Analytics integration |
-| `health-check.py` | Questionnaire-based assessment |
+
+### Planned Scripts (Not Implemented)
+
+`design-experiment.py`, `prioritize.py`, `define-metrics.py`,
+`weekly-update.py`, and `health-check.py` are roadmap ideas only. They are not
+available as commands in this release.
 
 ## Goose-Native Features (Bonus)
 When loaded in Goose (`load_skill("product-engineering")`):
 - **Progressive disclosure**: Only SKILL.md loads initially; references/scripts load on demand
 - **Agentic delegation**: Use `delegate` tool with `source: "product-engineering"` for parallel validation
-- **Context compression**: `scripts/compress-context.py` (shared) compresses handoffs to <3000 tokens
+- **Context compression**: use the AI client's built-in summarization or handoff capability; this skill does not provide a context-compression script
 
 ## Minimal Viable Usage (Any AI)
 ```markdown

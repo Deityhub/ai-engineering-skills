@@ -7,7 +7,7 @@ Detects module boundaries, dependency violations, complexity hotspots.
 
 Usage:
     python analyze-architecture.py --dir ./src --fail-on cycles,boundaries
-    python analyze-architecture.py --dir . --layers domain,application,adapters --diagram arch.mmd
+    python analyze-architecture.py --dir . --layers '{"domain":["shared"],"application":["domain","shared"]}' --diagram arch.mmd
     python analyze-architecture.py --dir ./src --max-cyclomatic 10 --max-cognitive 15
 """
 
@@ -50,6 +50,9 @@ class ArchitectureAnalyzer:
     def __init__(self, repo_path: Path):
         self.repo_path = repo_path
         self.modules: Dict[str, Module] = {}
+        self.module_summaries: Dict[str, Module] = {}
+        self.file_to_package: Dict[str, str] = {}
+        self.package_files: Dict[str, Set[str]] = defaultdict(set)
         self.violations: List[Violation] = []
         self.layer_rules: Dict[str, List[str]] = {}
         self.forbidden_patterns: List[re.Pattern] = []
@@ -98,7 +101,7 @@ class ArchitectureAnalyzer:
         return self.violations
 
     def _discover_modules(self):
-        """Discover modules from directory structure."""
+        """Discover file-level modules and package-level summaries."""
         # Language detection by file extensions
         lang_exts = {
             '.go': 'go', '.rs': 'rust', '.py': 'python',
@@ -108,113 +111,137 @@ class ArchitectureAnalyzer:
             '.cpp': 'cpp', '.cc': 'cpp', '.c': 'c', '.h': 'c',
         }
         
-        # Find module roots (directories with source files)
-        module_dirs = set()
+        source_files = []
         for ext, lang in lang_exts.items():
             for file_path in self.repo_path.rglob(f'*{ext}'):
                 # Skip vendor, node_modules, target, build, dist, .git
                 parts = file_path.relative_to(self.repo_path).parts
                 if any(skip in parts for skip in ['vendor', 'node_modules', 'target', 'build', 'dist', '.git', '__pycache__', '.venv', 'venv']):
                     continue
-                # Module is the first directory level (or first two for monorepos)
-                if len(parts) >= 2:
-                    module_dirs.add(parts[0])
-                elif len(parts) == 1:
-                    module_dirs.add('.')
-        
-        # Build modules
-        for module_dir in sorted(module_dirs):
-            module_path = self.repo_path / module_dir
-            if not module_path.is_dir():
-                continue
-            
-            files = []
-            loc = 0
-            lang = None
-            for ext, l in lang_exts.items():
-                for f in module_path.rglob(f'*{ext}'):
-                    if f.is_file():
-                        files.append(str(f.relative_to(self.repo_path)))
-                        try:
-                            content = f.read_text(encoding='utf-8', errors='ignore')
-                            loc += len(content.splitlines())
-                            if lang is None:
-                                lang = l
-                        except Exception:
-                            pass
-            
-            if files:
-                # Determine layer from path
-                layer = self._infer_layer(module_dir)
-                self.modules[module_dir] = Module(
-                    name=module_dir,
-                    path=str(module_path.relative_to(self.repo_path)),
-                    language=lang or 'unknown',
-                    files=files,
-                    loc=loc,
-                    complexity={},
-                    dependencies=[],
-                    dependents=[],
-                    layer=layer,
-                )
+                source_files.append((file_path, file_path.relative_to(self.repo_path).as_posix(), lang))
+
+        self.modules.clear()
+        self.module_summaries.clear()
+        self.file_to_package.clear()
+        self.package_files.clear()
+        for file_path, file_rel, lang in sorted(source_files, key=lambda item: item[1]):
+            file_module = str(Path(file_rel).with_suffix('')).replace(os.sep, '/')
+            package = Path(file_rel).parent.as_posix()
+            try:
+                loc = len(file_path.read_text(encoding='utf-8', errors='ignore').splitlines())
+            except OSError:
+                loc = 0
+            self.modules[file_module] = Module(
+                name=file_module,
+                path=file_rel,
+                language=lang,
+                files=[file_rel],
+                loc=loc,
+                complexity={},
+                dependencies=[],
+                dependents=[],
+                layer=self._infer_layer(file_module),
+            )
+            self.file_to_package[file_module] = package
+            self.package_files[package].add(file_module)
+
+        for package, file_modules in sorted(self.package_files.items()):
+            files = sorted(self.modules[module].files[0] for module in file_modules)
+            self.module_summaries[package] = Module(
+                name=package,
+                path=package,
+                language=self.modules[sorted(file_modules)[0]].language,
+                files=files,
+                loc=sum(self.modules[module].loc for module in file_modules),
+                complexity={},
+                dependencies=[],
+                dependents=[],
+                layer=self._infer_layer(package),
+            )
 
     def _infer_layer(self, module_name: str) -> str:
-        """Infer architectural layer from module name/path."""
-        name = module_name.lower()
-        if any(x in name for x in ['domain', 'core', 'entities', 'models', 'kernel']):
+        """Infer architectural layer from explicit path segments or common names."""
+        segments = set(re.split(r'[/_.-]+', module_name.lower()))
+        for layer in ('domain', 'application', 'adapters', 'apps', 'shared'):
+            if layer in segments:
+                return layer
+        if segments.intersection({'core', 'entities', 'models', 'kernel'}):
             return 'domain'
-        elif any(x in name for x in ['application', 'usecase', 'service', 'handler', 'command', 'query']):
+        elif segments.intersection({'usecase', 'service', 'handler', 'command', 'query'}):
             return 'application'
-        elif any(x in name for x in ['adapter', 'infrastructure', 'persistence', 'repository', 'gateway', 'external', 'api', 'controller', 'cli']):
+        elif segments.intersection({'adapter', 'infrastructure', 'persistence', 'repository', 'gateway', 'external', 'api', 'controller', 'cli'}):
             return 'adapters'
-        elif any(x in name for x in ['app', 'main', 'cmd', 'server', 'worker', 'consumer']):
+        elif segments.intersection({'app', 'main', 'cmd', 'server', 'worker', 'consumer'}):
             return 'apps'
-        elif any(x in name for x in ['shared', 'common', 'lib', 'util', 'pkg']):
+        elif segments.intersection({'common', 'lib', 'util', 'pkg'}):
             return 'shared'
         return 'unknown'
 
     def _analyze_dependencies(self):
-        """Analyze import dependencies between modules."""
-        # Language-specific import patterns
+        """Build file-level dependency edges and aggregate package dependencies."""
         import_patterns = {
-            'go': [r'import\s+\(([^)]+)\)', r'import\s+"([^"]+)"'],
+            'go': [r'(?m)^\s*(?:import\s+)?(?:\w+\s+)?["\']([^"\']+)["\']'],
             'rust': [r'use\s+([^;]+);', r'extern\s+crate\s+(\w+)'],
-            'python': [r'^import\s+([\w.]+)', r'^from\s+([\w.]+)\s+import'],
-            'typescript': [r'import\s+.*\s+from\s+[\'"]([^\'"]+)[\'"]', r'import\s*\([\'"]'],
-            'javascript': [r'import\s+.*\s+from\s+[\'"]([^\'"]+)[\'"]', r'require\s*\(\s*[\'"]([^\'"]+)[\'"]'],
-            'java': [r'import\s+([\w.]+);'],
-            'kotlin': [r'import\s+([\w.]+)'],
-            'csharp': [r'using\s+([\w.]+);'],
-            'rust': [r'use\s+([^;]+);'],
+            'python': [r'(?m)^\s*import\s+([\w.]+)', r'(?m)^\s*from\s+([\w.]+)\s+import'],
+            'typescript': [
+                r'import\s+.*?\s+from\s+[\'"]([^\'"]+)[\'"]',
+                r'import\s*\(\s*[\'"]([^\'"]+)[\'"]\s*\)',
+                r'require\s*\(\s*[\'"]([^\'"]+)[\'"]\s*\)',
+            ],
+            'javascript': [
+                r'import\s+.*?\s+from\s+[\'"]([^\'"]+)[\'"]',
+                r'import\s*[\'"]([^\'"]+)[\'"]',
+                r'require\s*\(\s*[\'"]([^\'"]+)[\'"]\s*\)',
+            ],
+            'java': [r'(?m)^\s*import\s+(?:static\s+)?([\w.]+);'],
+            'kotlin': [r'(?m)^\s*import\s+([\w.]+)'],
+            'csharp': [r'(?m)^\s*using\s+([\w.]+);'],
         }
-        
-        # Map external package to internal module
-        module_prefixes = {name: name.split('/')[0] for name in self.modules.keys()}
-        
+
+        self.file_dependencies = {module_name: set() for module_name in self.modules}
         for module_name, module in self.modules.items():
-            deps = set()
-            lang = module.language
-            patterns = import_patterns.get(lang, [])
-            
-            for file_rel in module.files:
-                file_path = self.repo_path / file_rel
-                try:
-                    content = file_path.read_text(encoding='utf-8', errors='ignore')
-                    for pattern in patterns:
-                        for match in re.finditer(pattern, content, re.MULTILINE):
-                            imp = match.group(1) if match.groups() else match.group(0)
-                            # Check if import maps to internal module
-                            for prefix, mod_name in module_prefixes.items():
-                                if imp.startswith(prefix) and mod_name != module_name:
-                                    deps.add(mod_name)
-                                    break
-                except Exception:
-                    pass
-            
+            file_rel = module.files[0]
+            try:
+                content = (self.repo_path / file_rel).read_text(encoding='utf-8', errors='ignore')
+            except OSError:
+                continue
+            for pattern in import_patterns.get(module.language, []):
+                for match in re.finditer(pattern, content, re.MULTILINE):
+                    imported = match.group(1).strip()
+                    self.file_dependencies[module_name].update(
+                        self._resolve_import(imported, file_rel, module.language)
+                    )
+
+        for module_name, deps in self.file_dependencies.items():
+            module = self.modules[module_name]
             module.dependencies = sorted(deps)
             for dep in deps:
-                if dep in self.modules:
-                    self.modules[dep].dependents.append(module_name)
+                self.modules[dep].dependents.append(module_name)
+
+    def _resolve_import(self, imported: str, source_file: str, language: str) -> Set[str]:
+        """Resolve an import string to matching internal source files."""
+        language = self._normalize_lang(language)
+        path = imported.strip().strip('"\'')
+        candidates = set()
+        source_parent = Path(source_file).parent
+        if path.startswith('.'):
+            if language == 'python':
+                dots = len(path) - len(path.lstrip('.'))
+                suffix = path[dots:].replace('.', '/')
+                parent_parts = source_parent.parts[:max(0, len(source_parent.parts) - dots + 1)]
+                candidate = '/'.join((*parent_parts, suffix)).strip('/')
+            else:
+                candidate = os.path.normpath(str(source_parent / path)).replace(os.sep, '/')
+        else:
+            candidate = path.replace('.', '/') if language in ('python', 'java', 'kotlin', 'csharp') else path
+        candidate = candidate.removeprefix('/').removesuffix('/')
+        if Path(candidate).suffix:
+            candidate = str(Path(candidate).with_suffix('')).replace(os.sep, '/')
+        if candidate in self.modules:
+            candidates.add(candidate)
+        if candidate in self.package_files:
+            candidates.update(self.package_files[candidate])
+        return candidates
 
     def _check_cycles(self):
         """Detect circular dependencies using Tarjan's algorithm."""
@@ -252,7 +279,7 @@ class ArchitectureAnalyzer:
                     scc.append(w)
                     if w == v:
                         break
-                if len(scc) > 1:
+                if len(scc) > 1 or v in graph.get(v, set()):
                     sccs.append(scc)
         
         for v in graph:
@@ -281,6 +308,8 @@ class ArchitectureAnalyzer:
                 continue
             
             for dep_name in module.dependencies:
+                if dep_name == module_name:
+                    continue
                 if dep_name not in self.modules:
                     continue
                 dep = self.modules[dep_name]
@@ -442,7 +471,7 @@ class ArchitectureAnalyzer:
         return lang
 
     def _calculate_coupling_metrics(self):
-        """Calculate coupling metrics for each module."""
+        """Calculate file-level coupling and package-level aggregate metrics."""
         for module_name, module in self.modules.items():
             ca = len(module.dependents)  # Afferent coupling
             ce = len(module.dependencies)  # Efferent coupling
@@ -478,6 +507,36 @@ class ArchitectureAnalyzer:
                     },
                 ))
 
+        package_dependencies = defaultdict(set)
+        package_dependents = defaultdict(set)
+        package_importers = defaultdict(set)
+        for source, dependencies in self.file_dependencies.items():
+            source_package = self.file_to_package[source]
+            for dependency in dependencies:
+                target_package = self.file_to_package[dependency]
+                if target_package == source_package:
+                    continue
+                package_dependencies[source_package].add(target_package)
+                package_dependents[target_package].add(source_package)
+                package_importers[target_package].add(source)
+
+        for package, summary in self.module_summaries.items():
+            dependencies = package_dependencies[package]
+            ca = len(package_importers[package])
+            ce = len(dependencies)
+            total = ca + ce
+            instability = ce / total if total else 0
+            abstractness = 0.0
+            summary.dependencies = sorted(dependencies)
+            summary.dependents = sorted(package_dependents[package])
+            summary.complexity['_coupling'] = {
+                'afferent': ca,
+                'efferent': ce,
+                'instability': round(instability, 2),
+                'abstractness': abstractness,
+                'distance_from_main_sequence': round(abs(instability + abstractness - 1) / (2 ** 0.5), 2),
+            }
+
     def generate_diagram(self, format: str = 'mermaid') -> str:
         """Generate architecture diagram."""
         if format == 'mermaid':
@@ -485,23 +544,30 @@ class ArchitectureAnalyzer:
             
             # Group by layer
             layers = defaultdict(list)
-            for name, module in self.modules.items():
+            for name, module in self.module_summaries.items():
                 layers[module.layer or 'unknown'].append(name)
             
             # Define subgraphs for layers
             layer_order = ['domain', 'application', 'adapters', 'apps', 'shared', 'unknown']
             for i, layer in enumerate(layer_order):
                 if layer in layers and layers[layer]:
-                    lines.append(f'    subgraph {layer.upper()}["{layer.title()} Layer"]')
+                    lines.append(f'    subgraph {layer.title()}["{layer.title()} Layer"]')
                     for module in layers[layer]:
                         lines.append(f'        {self._sanitize(module)}["{module}"]')
                     lines.append('    end')
             
             # Add dependencies
-            for name, module in self.modules.items():
+            layer_edges = set()
+            for name, module in self.module_summaries.items():
                 for dep in module.dependencies:
-                    if dep in self.modules:
+                    if dep in self.module_summaries:
                         lines.append(f'    {self._sanitize(name)} --> {self._sanitize(dep)}')
+                        source_layer = module.layer or 'unknown'
+                        target_layer = self.module_summaries[dep].layer or 'unknown'
+                        if source_layer != target_layer:
+                            layer_edges.add((source_layer, target_layer))
+            for source_layer, target_layer in sorted(layer_edges):
+                lines.append(f'    {source_layer.title()} --> {target_layer.title()}')
             
             lines.append('```')
             return '\n'.join(lines)
@@ -513,22 +579,51 @@ class ArchitectureAnalyzer:
 
     def generate_report(self, format: str = 'markdown') -> str:
         if format == 'json':
+            boundary_violations = [violation for violation in self.violations if violation.type == 'boundary']
+            layers = defaultdict(lambda: {'afferent': 0, 'efferent': 0})
+            for module in self.module_summaries.values():
+                coupling = module.complexity.get('_coupling', {})
+                layers[module.layer or 'unknown']['afferent'] += coupling.get('afferent', 0)
+                layers[module.layer or 'unknown']['efferent'] += coupling.get('efferent', 0)
+            instability = {}
+            distance = {}
+            for layer, coupling in layers.items():
+                ca, ce = coupling['afferent'], coupling['efferent']
+                index = ce / (ca + ce) if ca + ce else 0
+                instability[layer] = round(index, 2)
+                distance[layer] = round(abs(index - 1) / (2 ** 0.5), 2)
             return json.dumps({
-                'modules': {name: asdict(m) for name, m in self.modules.items()},
+                'modules': {name: asdict(m) for name, m in self.module_summaries.items()},
+                'files': {name: asdict(m) for name, m in self.modules.items()},
+                'file_dependencies': {
+                    name: sorted(dependencies)
+                    for name, dependencies in self.file_dependencies.items()
+                },
+                'metrics': {
+                    'cycles_detected': sum(violation.type == 'cycle' for violation in self.violations),
+                    'layer_violations': len(boundary_violations),
+                    'cross_adapter_coupling': sum(
+                        violation.details.get('source_layer') == 'adapters'
+                        and violation.details.get('target_layer') == 'adapters'
+                        for violation in boundary_violations
+                    ),
+                    'instability_index': instability,
+                    'distance_from_main_sequence': distance,
+                },
                 'violations': [asdict(v) for v in self.violations],
             }, indent=2, default=str)
         
         lines = [
             "# Architecture Analysis Report",
             "",
-            f"**Modules analyzed**: {len(self.modules)}",
+            f"**Modules analyzed**: {len(self.module_summaries)}",
             f"**Violations found**: {len(self.violations)}",
             "",
         ]
         
         # Summary by layer
         layer_counts = defaultdict(int)
-        for m in self.modules.values():
+        for m in self.module_summaries.values():
             layer_counts[m.layer or 'unknown'] += 1
         
         lines.append("## Module Layers")
@@ -571,7 +666,7 @@ def main():
         epilog="""
 Examples:
   python analyze-architecture.py --dir ./src --fail-on cycles,boundaries
-  python analyze-architecture.py --dir . --layers domain,application,adapters --diagram arch.mmd
+  python analyze-architecture.py --dir . --layers '{"domain":["shared"],"application":["domain","shared"]}' --diagram arch.mmd
   python analyze-architecture.py --dir ./src --max-cyclomatic 10 --max-cognitive 15
         """
     )
@@ -622,17 +717,18 @@ Examples:
         max_cognitive=args.max_cognitive,
         max_nesting=args.max_nesting,
     )
+    status_stream = sys.stderr if args.format == 'json' else sys.stdout
     
     if args.verbose:
-        print(f"Analyzed {len(analyzer.modules)} modules")
-        print(f"Found {len(violations)} violations")
+        print(f"Analyzed {len(analyzer.modules)} files", file=status_stream)
+        print(f"Found {len(violations)} violations", file=status_stream)
     
     # Generate diagram if requested
     if args.diagram:
         diagram_path = Path(args.diagram)
         diagram_path.parent.mkdir(parents=True, exist_ok=True)
         diagram_path.write_text(analyzer.generate_diagram('mermaid'), encoding='utf-8')
-        print(f"Diagram written to: {diagram_path}")
+        print(f"Diagram written to: {diagram_path}", file=status_stream)
     
     # Generate report
     report = analyzer.generate_report(args.format)
@@ -641,7 +737,7 @@ Examples:
         output_path = Path(args.output)
         output_path.parent.mkdir(parents=True, exist_ok=True)
         output_path.write_text(report, encoding='utf-8')
-        print(f"Report written to: {output_path}")
+        print(f"Report written to: {output_path}", file=status_stream)
     else:
         print(report)
     

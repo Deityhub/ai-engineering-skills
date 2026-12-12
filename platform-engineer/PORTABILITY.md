@@ -29,34 +29,27 @@ python3 scripts/validate-terraform.py --path ./infra --policy ./policies
 # Kubernetes manifest analysis
 python3 scripts/analyze-k8s.py --manifests ./k8s --fail-on critical
 
-# CI/CD pipeline linting
-python3 scripts/lint-pipeline.py --file .github/workflows/deploy.yml
-
 # SLO burn rate checking
-python3 scripts/check-slos.py --prometheus http://prom:9090 --window 30d
-
-# Infrastructure cost estimation
-python3 scripts/estimate-costs.py --terraform ./infra --kubernetes ./k8s
-
-# Runbook generation from alerts
-python3 scripts/generate-runbook.py --alert HighErrorRate --service api
+python3 scripts/check-slos.py --prometheus http://prom:9090 --slos ./slos.yaml --window 30d
 ```
 
 ### Script Capabilities Without External Tools
 | Script | Fallback If Tool Missing |
 |--------|-------------------------|
-| `validate-terraform.py` | Parses HCL for basic validation, runs `terraform fmt/validate` if available |
+| `validate-terraform.py` | Inventories local `.tf`/`.tf.json` files without Terraform; if the CLI is absent, emits JSON `status: skipped` and exits 3 without claiming Terraform checks ran |
 | `analyze-k8s.py` | YAML parsing for resource quotas, network policies, security contexts |
-| `lint-pipeline.py` | YAML schema validation for GitHub Actions/GitLab CI/Buildkite |
 | `check-slos.py` | PromQL parser + burn rate calculation (no Prometheus needed for logic) |
-| `estimate-costs.py` | Infracost/Kubecost integration if available, else cloud pricing API |
-| `generate-runbook.py` | Template-based, no external deps |
+
+### Planned Scripts (Not Implemented)
+
+`lint-pipeline.py`, `estimate-costs.py`, and `generate-runbook.py` are roadmap
+ideas only. They are not available as commands in this release.
 
 ## Goose-Native Features (Bonus)
 When loaded in Goose (`load_skill("platform-engineer")`):
 - **Progressive disclosure**: Only SKILL.md loads initially; references/scripts load on demand
 - **Agentic delegation**: Use `delegate` tool with `source: "platform-engineer"` for parallel validation
-- **Context compression**: `scripts/compress-context.py` (shared with other skills) compresses handoffs to <3000 tokens
+- **Context compression**: use the AI client's built-in summarization or handoff capability; this skill does not provide a context-compression script
 
 ## Minimal Viable Usage (Any AI)
 ```markdown

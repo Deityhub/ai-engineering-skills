@@ -87,27 +87,7 @@ product-engineering/
 │   ├── stakeholder-communication.md
 │   └── tech-debt.md
 ├── scripts/                    # Deterministic Python scripts
-│   ├── generate-prd.py
-│   ├── design-experiment.py
-│   ├── prioritize.py
-│   ├── define-metrics.py
-│   ├── weekly-update.py
-│   └── health-check.py
-├── evals/                      # Test cases
-│   ├── prd-generation.yaml
-│   ├── experiment-design.yaml
-│   ├── prioritization.yaml
-│   └── metrics-hierarchy.yaml
-├── assets/templates/
-│   ├── prd.md
-│   ├── experiment.md
-│   ├── metric-definition.md
-│   ├── weekly-update.md
-│   └── roadmap.md
-└── tests/                      # Unit tests for scripts
-    ├── conftest.py
-    ├── test_generate_prd.py
-    └── test_prioritize.py
+│   └── generate-prd.py
 ```
 
 ---
@@ -120,30 +100,23 @@ All scripts are **standalone Python 3.10+** with zero external dependencies.
 # PRD generation
 python scripts/generate-prd.py --context "Add real-time notifications" --template feature
 
-# Experiment design calculator
-python scripts/design-experiment.py --hypothesis "New onboarding increases activation" --metric activation_rate --mde 0.05
-
-# Prioritization (RICE/WSJF/Kano)
-python scripts/prioritize.py --framework rice --features features.csv
-
-# Metric hierarchy builder
-python scripts/define-metrics.py --north-star "Weekly active workspaces"
-
-# Weekly stakeholder update generator
-python scripts/weekly-update.py --github-org myorg --jira-project TEAM --mixpanel-project 12345
-
-# Team/product health check
-python scripts/health-check.py --team platform --quarter Q4
 ```
+
+### Planned Scripts (Not Implemented)
+
+The following are roadmap ideas only; no runnable commands are provided:
+`design-experiment.py`, `prioritize.py`, `define-metrics.py`,
+`weekly-update.py`, and `health-check.py`.
 
 ---
 
 ## Evals (Test Cases)
 
-Run evals to verify skill behavior:
+No product-engineering eval YAML files are currently checked in. Existing
+repository evals can be validated and classified from the repository root:
 ```bash
-# Each eval is a YAML file with input, expected output, and success criteria
-# Example: prd-generation.yaml tests PRD template completion from context
+python3 scripts/validate-skills.py
+python3 scripts/run-evals.py
 ```
 
 ---
@@ -166,8 +139,6 @@ See `PORTABILITY.md` for detailed setup in:
 | Requirement | Version |
 |-------------|---------|
 | Python | 3.10+ |
-| Optional: GitHub CLI | For weekly-update.py |
-| Optional: Jira CLI | For weekly-update.py |
 | Optional: Analytics APIs | For enhanced metrics |
 
 ---

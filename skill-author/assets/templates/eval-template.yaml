@@ -1,0 +1,16 @@
+name: example-eval
+description: "Describe the observable behavior being evaluated"
+category: correctness
+priority: medium
+
+input:
+  request: "Provide a realistic user request or fixture"
+
+expected:
+  outcome: "Describe an observable expected outcome"
+
+success_criteria:
+  - criterion_is_measurable: true
+
+# Optional: identify a compatible runner or command.
+# harness: "python3 scripts/run-evals.py example-eval"

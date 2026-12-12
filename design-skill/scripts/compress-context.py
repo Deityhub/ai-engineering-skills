@@ -9,7 +9,7 @@ into a compact format for efficient agent-to-agent handoff.
 Usage:
     python compress-context.py --input review-report.md --output handoff.md --max-tokens 2000
     python compress-context.py --input tokens.json --diff previous-tokens.json --output token-changes.md
-    python compress-context.py --session ./design-session --output summary.md
+    python compress-context.py --input ./design-session --session-id design-session --output summary.md
 """
 
 import argparse
@@ -410,7 +410,7 @@ def main():
 Examples:
   python compress-context.py --input review-report.md --output handoff.md --max-tokens 2000
   python compress-context.py --input tokens.json --diff previous-tokens.json --output token-changes.md
-  python compress-context.py --session ./design-session --output summary.md
+  python compress-context.py --input ./design-session --session-id design-session --output summary.md
         """
     )
 

@@ -327,14 +327,15 @@ class AccessibilityAuditor:
                 )
 
             # Missing aria-live for error messages
-            if re.search(r'error|Error', line, re.IGNORECASE) and 'aria-live' not in line and 'role="alert"' not in line:
-                if any(kw in line.lower() for kw in ['message', 'text', 'span', 'div', 'p']):
-                    self._add_finding(
-                        Severity.MAJOR, Category.FORMS, "error-without-live",
-                        "Error message should have aria-live='polite' or role='alert'",
-                        line_num, fix="Add aria-live='polite' or role='alert' to error container",
-                        wcag="WCAG 4.1.3 Status Messages"
-                    )
+            if re.search(r'\berrors?\b', line, re.IGNORECASE) and re.search(
+                r'<(?:p|span|div)\b', line, re.IGNORECASE
+            ) and 'aria-live' not in line and 'role="alert"' not in line:
+                self._add_finding(
+                    Severity.MAJOR, Category.FORMS, "error-without-live",
+                    "Error message should have aria-live='polite' or role='alert'",
+                    line_num, fix="Add aria-live='polite' or role='alert' to error container",
+                    wcag="WCAG 4.1.3 Status Messages"
+                )
 
         # Motion
         if Category.MOTION in checks:
@@ -403,9 +404,9 @@ class AccessibilityAuditor:
         lines = content.splitlines()
 
         for i, line in enumerate(lines, 1):
-            self._check_css_line(line, i, checks)
+            self._check_css_line(line, i, checks, content)
 
-    def _check_css_line(self, line: str, line_num: int, checks: List[Category]):
+    def _check_css_line(self, line: str, line_num: int, checks: List[Category], full_content: str):
         stripped = line.strip()
 
         if Category.CONTRAST in checks:
@@ -424,7 +425,7 @@ class AccessibilityAuditor:
 
         if Category.MOTION in checks:
             if any(prop in line for prop in ['animation:', 'transition:']) and \
-               'prefers-reduced-motion' not in content:
+               'prefers-reduced-motion' not in full_content:
                 self._add_finding(
                     Severity.MINOR, Category.MOTION, "css-animation-without-reduced-motion",
                     "Animation/transition without prefers-reduced-motion",
@@ -450,7 +451,13 @@ class AccessibilityAuditor:
     def generate_report(self, format: str = 'markdown') -> str:
         """Generate report in specified format."""
         if format == 'json':
-            return json.dumps([asdict(f) for f in self.findings], indent=2)
+            findings = []
+            for finding in self.findings:
+                item = asdict(finding)
+                item['severity'] = finding.severity.value
+                item['category'] = finding.category.value
+                findings.append(item)
+            return json.dumps(findings, indent=2)
 
         # Markdown format
         lines = [

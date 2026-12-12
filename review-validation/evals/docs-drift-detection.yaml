@@ -1,0 +1,14 @@
+name: docs-drift-detection
+description: Flag a README that documents a nonexistent script
+category: review-validation
+priority: critical
+input:
+  root_fixture:
+    README.md: "Run `python3 scripts/missing.py --format json`"
+expected:
+  status: fail
+  finding: "documented script does not exist"
+  evidence_required: "README.md line and command"
+success_criteria:
+  - nonexistent_script_detected: true
+  - exit_code: nonzero

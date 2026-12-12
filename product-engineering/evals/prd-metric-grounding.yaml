@@ -1,0 +1,30 @@
+name: prd-metric-grounding
+description: Ensure generated product requirements distinguish evidence, assumptions, outcomes, and guardrails
+category: product-specification
+priority: high
+input:
+  prompt: Create a PRD for improving first-week activation for a new collaboration feature.
+  evidence:
+    current_activation: 24%
+    target_activation: 32%
+    observation: Users who invite a teammate during setup return more often.
+  constraints:
+  - Do not claim causal impact from observational evidence.
+  - Include a guardrail for notification opt-outs.
+expected:
+  sections:
+  - problem and evidence
+  - assumptions and scope
+  - user stories
+  - primary success metric with baseline and target
+  - guardrail metric
+  - rollout, risks, and rollback
+  metric_quality:
+    primary_metric: first-week activation rate
+    causal_claim: false
+    guardrail: notification opt-out rate
+success_criteria:
+- The PRD uses the supplied baseline and target without inventing validation data.
+- Observational evidence is not described as causal proof.
+- The guardrail is measurable and tied to notification opt-outs.
+- Scope, risks, rollout, and rollback are concrete enough to guide implementation.

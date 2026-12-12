@@ -25,6 +25,10 @@
 └─────────────────────────────────────────────────────────────────────────────┘
 ```
 
+The collection also includes newer skills: **review-validation** (review and verify
+changes), **ai-engineering** and **security-engineering** (specialist engineering
+roles), plus **skill-author**, which documents the house structure for new skills.
+
 ---
 
 ## 🎯 The Agentic Development Loop
@@ -65,6 +69,11 @@
 | **[staff-engineer](./staff-engineer/)** | **Principal Engineer** | Code, architecture, security, performance, ADRs | Code reviews, ADRs, Refactors, Security scans |
 | **[platform-engineer](./platform-engineer/)** | **Platform Engineer** | IaC, Kubernetes, CI/CD, observability, SRE | Terraform, K8s manifests, Pipelines, Runbooks |
 | **[agentic-orchestration](./agentic-orchestration/)** | **Orchestration Lead** | Multi-agent workflows, consensus, validation | DAGs, Agent coordination, Handoffs, Checkpoints |
+| **[ai-engineering-company](./ai-engineering-company/)** | **Engineering Company** | End-to-end software delivery | Routing, delivery workflows, release guidance |
+| **[review-validation](./review-validation/)** | **Reviewer** | Review changes and validate expected behavior | Evidence-based findings and validation |
+| **[ai-engineering](./ai-engineering/)** | **AI Engineer** | Engineering work focused on AI systems | AI engineering guidance |
+| **[security-engineering](./security-engineering/)** | **Security Engineer** | Security-focused engineering work | Security engineering guidance |
+| **[skill-author](./skill-author/)** | **Skill Author** | Creating or updating repository skills | Consistent skill packages and evals |
 
 ---
 
@@ -109,19 +118,57 @@ Handoff: → All skills (delegated subtasks with compressed context)
 
 ## 🚀 Quick Start: Build a Feature End-to-End
 
-### Install as Agent Skills (Antigravity, Claude Code, Codex, OpenCode, Goose)
-Symlink or copy any skill folder (each contains `SKILL.md`, `references/`, `scripts/`, and `assets/`) into your AI client's skills directory:
+### Install with GitHub CLI
+The repository's `skills/` directory is a discovery index that points to canonical skill folders at the repository root. Install every discovered skill for GitHub Copilot with:
 ```bash
-# Antigravity (global)
-ln -sfn "$(pwd)/ai-engineering-company" ~/.gemini/config/skills/ai-engineering-company
-ln -sfn "$(pwd)/product-engineering"   ~/.gemini/config/skills/product-engineering
-ln -sfn "$(pwd)/design-skill"          ~/.gemini/config/skills/design-skill
-ln -sfn "$(pwd)/staff-engineer"        ~/.gemini/config/skills/staff-engineer
-ln -sfn "$(pwd)/platform-engineer"     ~/.gemini/config/skills/platform-engineer
-ln -sfn "$(pwd)/agentic-orchestration" ~/.gemini/config/skills/agentic-orchestration
-
-# Claude Code / Codex / OpenCode: symlink into ~/.claude/skills/, ~/.codex/skills/, or ~/.config/opencode/skills/
+gh skill install Deityhub/ai-engineering-skills --all --agent github-copilot --scope user
 ```
+
+To install one of the root-level skills explicitly (also supported without the discovery index):
+```bash
+gh skill install Deityhub/ai-engineering-skills ai-engineering-company/SKILL.md --agent github-copilot --scope user
+```
+
+To install from a local clone:
+```bash
+gh skill install --from-local /path/to/ai-engineering-skills --all --agent github-copilot --scope user
+```
+
+### Manual installs for clients without `gh skill`
+Symlink any canonical skill folder into the client skills directory. Existing symlinks to root-level folders continue to work:
+```bash
+REPO_DIR="/path/to/ai-engineering-skills"
+
+# Claude Code and GitHub Copilot user skill directories
+mkdir -p "$HOME/.claude/skills" "$HOME/.copilot/skills"
+ln -sfn "$REPO_DIR/ai-engineering-company" "$HOME/.claude/skills/ai-engineering-company"
+ln -sfn "$REPO_DIR/ai-engineering-company" "$HOME/.copilot/skills/ai-engineering-company"
+
+# Antigravity (global)
+mkdir -p "$HOME/.gemini/config/skills"
+ln -sfn "$REPO_DIR/ai-engineering-company" "$HOME/.gemini/config/skills/ai-engineering-company"
+
+# For another skill or client, substitute its folder name and documented skills directory.
+```
+
+### Why `skills/` is a discovery index of symlinks
+
+The Agent Skills specification discovers skills at `skills/<name>/SKILL.md`, while
+this repository keeps each canonical skill directory at the repository root. The
+`skills/` directory contains relative symlinks (for example
+`skills/staff-engineer -> ../staff-engineer`) so both work at once.
+
+**Trade-offs.** Git records each symlink as a small blob containing the target
+path, and clones preserve them on macOS and Linux. On Windows this needs Developer
+Mode (or `core.symlinks=true`) and a checkout that supports symlinks; otherwise the
+index entries check out as plain text files pointing at the missing target, so a
+Windows checkout without symlink support should install skills by explicit path
+(`gh skill install Deityhub/ai-engineering-skills staff-engineer/SKILL.md ...`) or
+by cloning and copying the directory. The alternative — making `skills/` canonical
+by moving every skill directory into it — would keep `--all` discovery but break
+everyone's existing root-level symlinks in `~/.claude/skills`, `~/.copilot/skills`,
+and similar locations, and would invalidate all existing explicit-path installs.
+The index was chosen as the least disruptive option.
 
 ### Scope-Tiered Execution (Cost & Latency Control)
 `ai-engineering-company` routes requests proportionally so simple tasks don't trigger heavy ceremony:
@@ -175,6 +222,7 @@ ln -sfn "$(pwd)/agentic-orchestration" ~/.gemini/config/skills/agentic-orchestra
 ```
 skills/
 ├── README.md                    # ← YOU ARE HERE
+├── skills/                      # Discovery index (symlinks to canonical skill folders)
 ├── ai-engineering-company/      # Root orchestrator, routing, git/release lifecycle
 │   ├── SKILL.md
 │   ├── universal-prompt.md
@@ -213,18 +261,24 @@ skills/
 │   ├── evals/ (2 files)
 │   └── assets/templates/ (4 files)
 │
-└── agentic-orchestration/       # Multi-agent workflows, consensus, HITL
-    ├── SKILL.md
-    ├── universal-prompt.md
-    ├── references/ (1 file)
-    ├── scripts/ (3 files)
-    ├── evals/ (2 files)
-    └── assets/templates/ (4 files)
+├── agentic-orchestration/       # Multi-agent workflows, consensus, HITL
+│   ├── SKILL.md
+│   ├── universal-prompt.md
+│   ├── references/ (1 file)
+│   ├── scripts/ (3 files)
+│   ├── evals/ (2 files)
+│   └── assets/templates/ (4 files)
+├── review-validation/           # Review changes and validate correctness
+├── ai-engineering/              # Engineering guidance for AI systems
+├── security-engineering/        # Security engineering guidance
+└── skill-author/                # Shared structure and authoring guidance
 ```
 
 ---
 
 ## 🌐 Universal Portability
+
+The `skill-author/` package documents the shared structure and validation expectations for new repository skills.
 
 **Every skill works in ANY AI tool** — not just Goose.
 
@@ -251,25 +305,36 @@ cat skills/agentic-orchestration/universal-prompt.md
 ### Deterministic Scripts (Run Anywhere)
 ```bash
 # All scripts: Python 3.10+, zero external deps
-python skills/product-engineering/scripts/generate-prd.py --context "Add notifications"
-python skills/design-skill/scripts/audit-accessibility.py --file Component.tsx
-python skills/staff-engineer/scripts/scan-security.py --path ./src
-python skills/platform-engineer/scripts/validate-terraform.py --path ./infra
-python skills/agentic-orchestration/scripts/decompose-task.py --task "Add notifications"
+python product-engineering/scripts/generate-prd.py --context "Add notifications"
+python design-skill/scripts/audit-accessibility.py --file Component.tsx
+python staff-engineer/scripts/scan-security.py --dir ./src
+python platform-engineer/scripts/validate-terraform.py --path ./infra
+python agentic-orchestration/scripts/decompose-task.py --task "Add notifications"
 ```
 
 ---
 
 ## 🧪 Evaluation & Quality
 
-Each skill includes **evals** (YAML test cases) for validation:
+The repository includes **evals** (YAML test cases) for validation:
 
 ```bash
-# Run evals to verify skill behavior
-# Each eval defines: input, expected output, success criteria
-# Example: design-skill/evals/login-page-design.yaml
-# Example: staff-engineer/evals/sql-injection-prevention.yaml
+python3 scripts/validate-skills.py
+python3 scripts/run-evals.py
+python3 scripts/verify-docs.py
 ```
+
+Every eval uses the same YAML fields: `name`, `description`, `category`,
+`priority`, `input`, `expected`, and `success_criteria`. `input` describes the
+test prompt/data, `expected` captures the expected result or assertions, and
+`success_criteria` lists the conditions for passing. The runner validates and
+classifies evals as script-backed or model-dependent. An optional `harness`
+maps relative setup files, an in-repository Python script, a list of CLI
+arguments, and JSON-path assertions; only those declared script checks are
+executed. Evals without a harness remain model-dependent and are not run or
+reported as passed. `verify-docs.py` checks that
+CLI options documented in each skill guide are supported by the referenced
+script's `--help` output; CI runs the same check.
 
 ---
 
@@ -281,11 +346,12 @@ All skills: **MIT License** — Use freely in any project, commercial or persona
 
 ## 🤝 Contributing
 
-1. Skills follow the same structure: `SKILL.md`, `universal-prompt.md`, `references/`, `scripts/`, `evals/`, `assets/`
+1. Follow [`skill-author`](./skill-author/) for the complete house structure: `SKILL.md`, `universal-prompt.md`, `README.md`, `PORTABILITY.md`, `references/`, `scripts/`, `evals/`, `assets/`, and `LICENSE.txt`.
 2. Universal prompts must work in ANY AI tool
 3. Scripts must be deterministic Python 3.10+ with zero required dependencies
-4. Evals must have clear success criteria
+4. Evals must follow the documented schema and have clear success criteria
 5. Templates must be production-ready
+6. See [versioning and releases](./docs/versioning.md) for semantic version tags and pinned installs.
 
 ---
 

@@ -101,9 +101,9 @@ design-skill/
 ### 4. Cross-Platform Generation
 ```bash
 # One spec → 6 platforms
-python scripts/generate-component.py --spec button-spec.md --framework react
-python scripts/generate-component.py --spec button-spec.md --framework swiftui
-python scripts/generate-component.py --spec button-spec.md --framework flutter
+python scripts/generate-component.py --spec button-spec.md --framework react --output ./src/components
+python scripts/generate-component.py --spec button-spec.md --framework swiftui --output ./src/components
+python scripts/generate-component.py --spec button-spec.md --framework flutter --output ./src/components
 ```
 
 ### 5. Deterministic Scripts (Run Anywhere)
@@ -118,7 +118,7 @@ python scripts/audit-accessibility.py --dir ./src --output report.md
 python scripts/validate-tokens.py --dir ./src --tokens tokens.json --fix
 
 # Convert between platforms
-python scripts/convert-to-platform.py --dir ./components --from react --to flutter --output ./lib
+python scripts/convert-to-platform.py --input ./components/Button.tsx --from react --to flutter --output ./lib/Button.dart
 ```
 
 ### 6. Agentic Delegation Ready
@@ -126,10 +126,10 @@ python scripts/convert-to-platform.py --dir ./components --from react --to flutt
 # Parallel validation agents
 python scripts/audit-accessibility.py --dir ./src --check contrast,forms &
 python scripts/validate-tokens.py --dir ./src --tokens tokens.json &
-python scripts/audit-accessibility.py --dir ./src --check responsive &
+python scripts/audit-accessibility.py --dir ./src --check keyboard &
 
 # Consensus + handoff
-python scripts/compress-context.py --session ./design-review --output handoff.md
+python scripts/compress-context.py --input ./design-review.md --max-tokens 3000 --output handoff.md
 ```
 
 ---

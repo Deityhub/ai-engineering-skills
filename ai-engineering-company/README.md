@@ -11,8 +11,8 @@ Symlink `ai-engineering-company` (and the 5 sub-skills) into your client's skill
 
 Or run the lifecycle orchestrator directly (non-interactive safe):
 ```bash
-python3 ai-engineering-company/scripts/full-lifecycle.py --dry-run "Add real-time notifications with WebSocket"
-python3 ai-engineering-company/scripts/full-lifecycle.py --non-interactive --approve-gates "Add real-time notifications"
+python3 scripts/full-lifecycle.py --dry-run "Add real-time notifications with WebSocket"
+python3 scripts/full-lifecycle.py --non-interactive --approve-gates "Add real-time notifications"
 ```
 
 ### In Any AI Tool
@@ -164,10 +164,10 @@ ai-engineering-company/
 ### Full Lifecycle (One Command)
 ```bash
 # Complete: request → plan → execute → validate → consensus → merge → tag → deploy
-python skills/ai-engineering-company/scripts/full-lifecycle.py "Add real-time notifications with WebSocket and fallback" --auto-merge
+python ai-engineering-company/scripts/full-lifecycle.py "Add real-time notifications with WebSocket and fallback" --auto-merge
 
 # Dry run (show plan only)
-python skills/ai-engineering-company/scripts/full-lifecycle.py "Add user dashboard" --dry-run
+python ai-engineering-company/scripts/full-lifecycle.py "Add user dashboard" --dry-run
 ```
 
 ### Individual Components

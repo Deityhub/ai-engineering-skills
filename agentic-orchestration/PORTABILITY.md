@@ -26,31 +26,37 @@ All files in `/references/` are plain Markdown — readable anywhere:
 # Task decomposition → DAG
 python3 scripts/decompose-task.py --task "Add real-time notifications" --context ./spec.md
 
-# DAG execution with parallel agents
-python3 scripts/coordinate-agents.py --dag dag.json --agents-dir ./agents --checkpoints checkpoints.yaml
+# DAG execution with command-backed agents and an explicit approval gate
+python3 scripts/coordinate-agents.py --dag dag.json --agents-dir ./agents --state run-state.json
+python3 scripts/coordinate-agents.py --dag dag.json --agents-dir ./agents --state run-state.json --approve-checkpoint consensus
 
 # Consensus voting
 python3 scripts/consensus.py --votes votes.json --weights weights.yaml --quorum 0.66
 
 # Context compression for handoffs
-python3 scripts/compress-context.py --input full_context.md --level L3 --max-tokens 3000
+python3 scripts/compress-context.py --review full_context.md --level L3 --budget 3000 --output handoff.md
 
 # Output validation pipeline
 python3 scripts/validate-output.py --output agent_output.json --schema output_schema.json --policies ./policies
 
 # Human-in-the-loop checkpoints
-python3 scripts/checkpoint.py --type approval --context checkpoint_context.md --timeout 4h
+python3 scripts/checkpoint.py --type approval --context checkpoint_context.md --timeout 4h --output checkpoint.json
+python3 scripts/checkpoint.py --resume checkpoint.json --decision approve
 ```
+
+`coordinate-agents.py` runs commands supplied in DAG nodes or in
+`<agent_type>.json` files under `--agents-dir`; it does not call an AI service.
+Checkpoint nodes pause until explicitly approved with `--approve-checkpoint`.
 
 ### Script Capabilities Without External Tools
 | Script | Fallback If Tool Missing |
 |--------|-------------------------|
 | `decompose-task.py` | Built-in planning prompts, outputs DAG JSON |
-| `coordinate-agents.py` | Async execution with subprocess/threading, no framework needed |
+| `coordinate-agents.py` | Topological subprocess execution with explicit checkpoint approvals |
 | `consensus.py` | Pure Python weighted voting, quorum, conflict resolution |
 | `compress-context.py` | Relevance scoring + truncation (shared with other skills) |
-| `validate-output.py` | JSON Schema validation + OPA-style policy + LLM critic prompts |
-| `checkpoint.py` | Template-based approval workflows (Slack/email/GitHub via webhooks) |
+| `validate-output.py` | Common JSON Schema constraints plus JSON policy rules |
+| `checkpoint.py` | Local JSON approval checkpoint creation, timeout, and resume |
 
 ## Goose-Native Features (Bonus)
 When loaded in Goose (`load_skill("agentic-orchestration")`):

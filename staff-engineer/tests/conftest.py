@@ -96,7 +96,7 @@ def sample_ts_project(temp_dir):
   "include": ["src"]
 }
 """)
-    (temp_dir / "src" / "user.ts").mkdir(parents=True)
+    (temp_dir / "src").mkdir(parents=True, exist_ok=True)
     (temp_dir / "src" / "user.ts").write_text("""
 import { Pool } from 'pg';
 

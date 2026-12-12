@@ -18,11 +18,10 @@ import re
 import sys
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Union
-import cssutils
-import yaml
 
-# Silence cssutils warnings
-cssutils.log.setLevel('ERROR')
+
+class CSSUtilsUnavailableError(RuntimeError):
+    """Raised when CSS parsing is requested without the optional cssutils package."""
 
 
 class TokenExtractor:
@@ -50,6 +49,12 @@ class TokenExtractor:
 
     def extract_from_css(self, css_content: str, source: str) -> Dict:
         """Extract CSS custom properties from CSS content."""
+        try:
+            import cssutils
+        except ImportError as exc:
+            raise CSSUtilsUnavailableError from exc
+
+        cssutils.log.setLevel('ERROR')
         sheet = cssutils.parseString(css_content)
         self._parse_css_rules(sheet.cssRules, source)
         return self.tokens
@@ -59,6 +64,8 @@ class TokenExtractor:
         try:
             content = file_path.read_text(encoding='utf-8')
             return self.extract_from_css(content, str(file_path))
+        except CSSUtilsUnavailableError:
+            raise
         except Exception as e:
             self.errors.append(f"Failed to parse {file_path}: {e}")
             return self.tokens
@@ -489,23 +496,32 @@ Examples:
 
     extractor = TokenExtractor()
 
-    if input_path.is_dir():
-        if args.verbose:
-            print(f"Scanning directory: {input_path}")
-        extractor.extract_from_directory(input_path)
-    else:
-        if args.verbose:
-            print(f"Processing file: {input_path}")
-
-        if input_path.suffix in ['.css', '.scss', '.sass']:
-            extractor.extract_from_css_file(input_path)
-        elif 'tailwind' in input_path.name:
-            extractor.extract_from_tailwind(input_path)
-        elif input_path.suffix == '.json':
-            extractor.extract_from_figma_json(input_path)
+    try:
+        if input_path.is_dir():
+            if args.verbose:
+                print(f"Scanning directory: {input_path}")
+            extractor.extract_from_directory(input_path)
         else:
-            print(f"Error: Unsupported file type: {input_path.suffix}", file=sys.stderr)
-            sys.exit(1)
+            if args.verbose:
+                print(f"Processing file: {input_path}")
+
+            if input_path.suffix in ['.css', '.scss', '.sass']:
+                extractor.extract_from_css_file(input_path)
+            elif 'tailwind' in input_path.name:
+                extractor.extract_from_tailwind(input_path)
+            elif input_path.suffix == '.json':
+                extractor.extract_from_figma_json(input_path)
+            else:
+                print(f"Error: Unsupported file type: {input_path.suffix}", file=sys.stderr)
+                sys.exit(1)
+    except CSSUtilsUnavailableError:
+        print(json.dumps({
+            "error": "missing_dependency",
+            "dependency": "cssutils",
+            "input_type": "css",
+            "message": "cssutils is required for CSS input; JSON/design-token input still works."
+        }), file=sys.stderr)
+        return 2
 
     # Write output
     output_path.parent.mkdir(parents=True, exist_ok=True)
@@ -537,6 +553,8 @@ Examples:
         for cat, count in summary['categories'].items():
             print(f"   {cat}: {count} tokens")
 
+    return 0
+
 
 if __name__ == '__main__':
-    main()
+    sys.exit(main())
