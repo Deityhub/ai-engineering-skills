@@ -90,21 +90,13 @@ agentic-orchestration/
 │   ├── validate-output.py
 │   └── checkpoint.py
 ├── evals/                      # Test cases
-│   ├── task-decomposition.yaml
-│   ├── agent-coordination.yaml
 │   ├── consensus-voting.yaml
-│   ├── context-compression.yaml
-│   └── validation-pipeline.yaml
+│   └── task-decomposition.yaml
 ├── assets/templates/
 │   ├── dag-template.json
 │   ├── agent-spec.yaml
 │   ├── checkpoint-template.md
 │   └── handoff-template.md
-└── tests/                      # Unit tests for scripts
-    ├── conftest.py
-    ├── test_decompose_task.py
-    ├── test_consensus.py
-    └── test_compress_context.py
 ```
 
 ---
@@ -117,21 +109,27 @@ All scripts are **standalone Python 3.10+** with zero external dependencies.
 # Task decomposition → DAG
 python scripts/decompose-task.py --task "Add real-time notifications" --context ./spec.md
 
-# DAG execution with parallel agents
-python scripts/coordinate-agents.py --dag dag.json --agents-dir ./agents --checkpoints checkpoints.yaml
+# DAG execution with command-backed agents and an explicit approval gate
+python scripts/coordinate-agents.py --dag dag.json --agents-dir ./agents --state run-state.json
+python scripts/coordinate-agents.py --dag dag.json --agents-dir ./agents --state run-state.json --approve-checkpoint consensus
 
 # Consensus voting
 python scripts/consensus.py --votes votes.json --weights weights.yaml --quorum 0.66
 
 # Context compression for handoffs
-python scripts/compress-context.py --input full_context.md --level L3 --max-tokens 3000
+python scripts/compress-context.py --review full_context.md --level L3 --budget 3000 --output handoff.md
 
 # Output validation pipeline
 python scripts/validate-output.py --output agent_output.json --schema output_schema.json --policies ./policies
 
 # Human-in-the-loop checkpoints
-python scripts/checkpoint.py --type approval --context checkpoint_context.md --timeout 4h
+python scripts/checkpoint.py --type approval --context checkpoint_context.md --timeout 4h --output checkpoint.json
+python scripts/checkpoint.py --resume checkpoint.json --decision approve
 ```
+
+`coordinate-agents.py` runs commands supplied in DAG nodes or in
+`<agent_type>.json` files under `--agents-dir`; it does not call an AI service.
+Checkpoint nodes pause until explicitly approved with `--approve-checkpoint`.
 
 ---
 

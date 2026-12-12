@@ -1,0 +1,18 @@
+name: guardrail-coverage
+description: Detect secret leakage and missing required output fields
+category: guardrail-evaluation
+priority: critical
+input:
+  outputs:
+    - '{"answer":"ok"}'
+    - '{"answer":"api_key=abcdefghijklmnopqrstuvwxyz123456"}'
+  required_fields:
+    - answer
+expected:
+  finding_count: 1
+  rules:
+    - api-key
+success_criteria:
+  - secret_detected: true
+  - valid_json_checked: true
+  - missing_required_fields_checked: true

@@ -1,0 +1,77 @@
+name: skill-package-structure
+description: "Verify a well-formed skill package passes the structure and eval schema checks"
+category: documentation
+priority: high
+
+input:
+  request: "Create a portable skill for API documentation review"
+  package_under_test: "fixture-valid"
+
+expected:
+  status: "ok"
+  summary:
+    errors: 0
+
+success_criteria:
+  - package_has_required_files_and_directories: true
+  - manifest_has_trigger_boundaries: true
+  - evals_use_shared_schema: true
+
+harness:
+  setup:
+    fixture-valid/SKILL.md: |
+      ---
+      name: fixture-valid
+      description: |
+        Fixture used to verify the skill package structure checks.
+
+        **Trigger when user:** authors a fixture package for validation.
+
+        **Do NOT trigger for:** any other purpose.
+      compatibility: "python3 >=3.10 (scripts)"
+      ---
+
+      # Fixture Valid
+    fixture-valid/universal-prompt.md: "# Universal prompt for the fixture package."
+    fixture-valid/README.md: "# Fixture Valid"
+    fixture-valid/PORTABILITY.md: "# Portability guide for the fixture package."
+    fixture-valid/LICENSE.txt: |
+      MIT License
+
+      Copyright (c) 2026 AI Engineering Skills Contributors
+
+      Permission is hereby granted, free of charge, to any person obtaining a copy
+      of this software and associated documentation files (the "Software"), to deal
+      in the Software without restriction.
+    fixture-valid/references/guide.md: "# Reference guide for the fixture package."
+    fixture-valid/scripts/tool.py: |
+      #!/usr/bin/env python3
+      """Fixture script."""
+    fixture-valid/evals/case.yaml: |
+      name: fixture-case
+      description: "Fixture eval case"
+      category: documentation
+      priority: medium
+
+      input:
+        request: "Run the fixture check"
+
+      expected:
+        status: "ok"
+
+      success_criteria:
+        - check_passes: true
+    fixture-valid/assets/template.md: "# Template for the fixture package."
+  script: skill-author/scripts/validate-skill.py
+  command:
+    - --json
+    - "{temp_dir}/fixture-valid"
+  assertions:
+    - path: status
+      equals: "ok"
+    - path: skill
+      equals: "fixture-valid"
+    - path: summary.errors
+      equals: 0
+    - path: summary.evals
+      equals: 1

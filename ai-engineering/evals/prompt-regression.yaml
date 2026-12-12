@@ -1,0 +1,20 @@
+name: prompt-regression
+description: Detect a prompt change that reduces pass rate
+category: prompt-evaluation
+priority: high
+input:
+  baseline_results:
+    - pass: true
+    - pass: true
+    - pass: true
+  candidate_results:
+    - pass: true
+    - pass: false
+    - pass: false
+expected:
+  baseline_pass_rate: 1.0
+  candidate_pass_rate: 0.333333
+  delta_negative: true
+success_criteria:
+  - baseline_and_candidate_compared: true
+  - regression_detected: true

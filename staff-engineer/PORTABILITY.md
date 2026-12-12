@@ -24,14 +24,17 @@ All files in `/references/` are plain Markdown — readable anywhere:
 # Optional deps (install if needed): pip3 install pyyaml
 
 # Security scanning
-python3 scripts/scan-security.py --path . --checks sast,secrets,deps,license,crypto,config
+python3 scripts/scan-security.py --dir . --check sast,secrets,deps,license,crypto,config
 
 # Architecture analysis
-python3 scripts/analyze-architecture.py --path . --format mermaid
+python3 scripts/analyze-architecture.py --dir . --diagram architecture.mmd --fail-on cycles,boundaries
 
 # Performance profiling
-python3 scripts/profile-performance.py --command "go test -bench=." --budget "latency:p99<200ms,throughput:>1000rps"
+python3 scripts/profile-performance.py --dir . --command "go test -bench=." --budget "latency:p99<200ms,throughput:>1000rps"
 ```
+
+`scan-security.py --format json` returns an object with `findings` and summary
+counts (`total`, `by_severity`, and `by_check`). Use `--format sarif` for SARIF.
 
 ### Script Capabilities Without External Tools
 | Script | Fallback If Tool Missing |

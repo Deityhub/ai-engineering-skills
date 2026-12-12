@@ -1,0 +1,46 @@
+name: skill-package-rejects-incomplete
+description: "Verify an incomplete or misconfigured skill package is rejected with errors"
+category: documentation
+priority: high
+
+input:
+  package_under_test: "fixture-incomplete"
+
+expected:
+  status: "error"
+
+success_criteria:
+  - missing_files_are_reported: true
+  - manifest_name_mismatch_is_reported: true
+  - exit_code_indicates_failure: true
+
+harness:
+  setup:
+    fixture-incomplete/SKILL.md: |
+      ---
+      name: not-matching-directory
+      description: |
+        Fixture missing required files and with a mismatched manifest name.
+
+        **Trigger when user:** authors a broken package for negative testing.
+
+        **Do NOT trigger for:** any other purpose.
+      compatibility: "python3 >=3.10 (scripts)"
+      ---
+
+      # Fixture Incomplete
+  script: skill-author/scripts/validate-skill.py
+  command:
+    - --json
+    - "{temp_dir}/fixture-incomplete"
+  exit_codes:
+    - 1
+  assertions:
+    - path: status
+      equals: "error"
+    - path: skill
+      equals: "fixture-incomplete"
+    - path: summary.errors
+      min: 1
+    - path: errors
+      min_items: 1

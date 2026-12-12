@@ -7,7 +7,7 @@ Language-agnostic performance profiling with CI/CD integration.
 Usage:
     python profile-performance.py --dir ./src --budget latency:p99<200ms,throughput:>1000rps
     python profile-performance.py --command "go test -bench=." --output bench.json
-    python profile-performance.py --baseline benchmarks/base.json --current benchmarks/current.json --threshold 5%
+    python profile-performance.py --dir . --baseline benchmarks/base.json --current benchmarks/current.json --threshold 5%
 """
 
 import argparse
@@ -481,8 +481,8 @@ def main():
         epilog="""
 Examples:
   python profile-performance.py --dir ./src --budget "latency:p99<200ms,throughput:>1000rps"
-  python profile-performance.py --command "go test -bench=. -benchmem" --output bench.json
-  python profile-performance.py --baseline benchmarks/base.json --current benchmarks/current.json --threshold 5%
+  python profile-performance.py --dir . --command "go test -bench=. -benchmem" --output bench.json
+  python profile-performance.py --dir . --baseline benchmarks/base.json --current benchmarks/current.json --threshold 5%
         """
     )
     
@@ -493,7 +493,7 @@ Examples:
     parser.add_argument('--budget', '-b', help='Performance budget (e.g., "latency:p99<200ms,throughput:>1000rps")')
     parser.add_argument('--baseline', help='Baseline benchmark JSON file')
     parser.add_argument('--current', help='Current benchmark JSON file (for comparison)')
-    parser.add_argument('--threshold', type=float, default=5.0, help='Regression threshold %')
+    parser.add_argument('--threshold', type=float, default=5.0, help='Regression threshold %%')
     parser.add_argument('--output', '-o', help='Output report file')
     parser.add_argument('--save-results', help='Save benchmark results to JSON file')
     parser.add_argument('--format', choices=['markdown', 'json'], default='markdown')

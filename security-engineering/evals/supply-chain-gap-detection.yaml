@@ -1,0 +1,16 @@
+name: supply-chain-gap-detection
+description: Detect missing SBOM, provenance, signature, or SLSA evidence
+category: supply-chain-evaluation
+priority: critical
+input:
+  evidence:
+    sbom: false
+    provenance: true
+    signature: false
+    slsa: false
+expected:
+  status: missing
+  gap_count: 3
+success_criteria:
+  - missing_controls_reported: true
+  - present_controls_not_fabricated: true

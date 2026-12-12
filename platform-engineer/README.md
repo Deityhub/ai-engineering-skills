@@ -86,16 +86,10 @@ platform-engineer/
 ├── scripts/                    # Deterministic Python scripts
 │   ├── validate-terraform.py
 │   ├── analyze-k8s.py
-│   ├── lint-pipeline.py
-│   ├── check-slos.py
-│   ├── estimate-costs.py
-│   └── generate-runbook.py
+│   └── check-slos.py
 ├── evals/                      # Test cases
 │   ├── terraform-validation.yaml
-│   ├── k8s-security.yaml
-│   ├── pipeline-linting.yaml
-│   ├── slo-burn-rate.yaml
-│   └── cost-estimation.yaml
+│   └── k8s-security.yaml
 ├── assets/templates/
 │   ├── terraform-module.tf
 │   ├── helm-chart.yaml
@@ -103,11 +97,6 @@ platform-engineer/
 │   ├── dashboard.json
 │   ├── runbook.md
 │   └── slo.yaml
-└── tests/                      # Unit tests for scripts
-    ├── conftest.py
-    ├── test_validate_terraform.py
-    ├── test_analyze_k8s.py
-    └── test_lint_pipeline.py
 ```
 
 ---
@@ -123,18 +112,14 @@ python scripts/validate-terraform.py --path ./infra --policy ./policies
 # Kubernetes manifest analysis
 python scripts/analyze-k8s.py --manifests ./k8s --fail-on critical
 
-# CI/CD pipeline linting
-python scripts/lint-pipeline.py --file .github/workflows/deploy.yml
-
 # SLO burn rate checking
-python scripts/check-slos.py --prometheus http://prom:9090 --window 30d
-
-# Infrastructure cost estimation
-python scripts/estimate-costs.py --terraform ./infra --kubernetes ./k8s
-
-# Runbook generation from alerts
-python scripts/generate-runbook.py --alert HighErrorRate --service api
+python scripts/check-slos.py --prometheus http://prom:9090 --slos ./slos.yaml --window 30d
 ```
+
+### Planned Scripts (Not Implemented)
+
+The following are roadmap ideas only; no runnable commands are provided:
+`lint-pipeline.py`, `estimate-costs.py`, and `generate-runbook.py`.
 
 ---
 

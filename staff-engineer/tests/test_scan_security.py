@@ -43,7 +43,7 @@ DATABASE_URL = "postgresql://user:pass@localhost:5432/db"
 """)
 
         result = subprocess.run(
-            [sys.executable, str(SCRIPT), "--path", str(temp_dir), "--checks", "secrets", "--format", "json"],
+            [sys.executable, str(SCRIPT), "--dir", str(temp_dir), "--check", "secrets", "--format", "json"],
             capture_output=True,
             text=True,
             timeout=60,
@@ -53,10 +53,14 @@ DATABASE_URL = "postgresql://user:pass@localhost:5432/db"
         if result.stdout:
             data = json.loads(result.stdout)
             assert "findings" in data
+            assert "summary" in data
+            assert set(data["summary"]) == {"total", "by_severity", "by_check"}
+            assert data["summary"]["total"] == len(data["findings"])
             # Should detect at least AWS keys and GitHub token
-            finding_types = [f.get("type", "") for f in data["findings"]]
-            assert any("aws" in t.lower() for t in finding_types)
-            assert any("github" in t.lower() for t in finding_types)
+            rule_ids = {f.get("rule_id", "") for f in data["findings"]}
+            assert "secret-aws-access-key-id" in rule_ids
+            assert "secret-aws-secret-access-key" in rule_ids
+            assert "secret-github-token" in rule_ids
 
     def test_scan_sast_sql_injection(self, temp_dir):
         """Test SAST detects SQL injection patterns."""
@@ -74,7 +78,7 @@ def get_user(conn, user_id):
 """)
 
         result = subprocess.run(
-            [sys.executable, str(SCRIPT), "--path", str(temp_dir), "--checks", "sast", "--format", "json"],
+            [sys.executable, str(SCRIPT), "--dir", str(temp_dir), "--check", "sast", "--format", "json"],
             capture_output=True,
             text=True,
             timeout=60,
@@ -84,10 +88,16 @@ def get_user(conn, user_id):
             data = json.loads(result.stdout)
             assert "findings" in data
             # Should flag the vulnerable file
-            vuln_findings = [f for f in data["findings"] if "vuln.py" in f.get("file", "")]
+            vuln_findings = [
+                f for f in data["findings"]
+                if "vuln.py" in f.get("file", "") and f.get("rule_id") == "sql-injection"
+            ]
             assert len(vuln_findings) > 0
             # Should NOT flag the safe file (or at least not for SQLi)
-            safe_findings = [f for f in data["findings"] if "safe.py" in f.get("file", "") and "sql" in f.get("type", "").lower()]
+            safe_findings = [
+                f for f in data["findings"]
+                if "safe.py" in f.get("file", "") and f.get("rule_id") == "sql-injection"
+            ]
             assert len(safe_findings) == 0
 
     def test_scan_dependencies(self, temp_dir):
@@ -104,7 +114,7 @@ def get_user(conn, user_id):
 """)
 
         result = subprocess.run(
-            [sys.executable, str(SCRIPT), "--path", str(temp_dir), "--checks", "deps", "--format", "json"],
+            [sys.executable, str(SCRIPT), "--dir", str(temp_dir), "--check", "deps", "--format", "json"],
             capture_output=True,
             text=True,
             timeout=120,  # npm audit can be slow
@@ -125,7 +135,7 @@ def get_user(conn, user_id):
         (temp_dir / "test.py").write_text("password = 'secret123'")
 
         result = subprocess.run(
-            [sys.executable, str(SCRIPT), "--path", str(temp_dir), "--checks", "secrets", "--format", "sarif"],
+            [sys.executable, str(SCRIPT), "--dir", str(temp_dir), "--check", "secrets", "--format", "sarif"],
             capture_output=True,
             text=True,
             timeout=60,
@@ -143,50 +153,47 @@ class TestScanSecurityIntegration:
     def test_go_project_scan(self, sample_go_project):
         """Test scanning a Go project."""
         result = subprocess.run(
-            [sys.executable, str(SCRIPT), "--path", str(sample_go_project), "--checks", "sast,secrets", "--format", "json"],
+            [sys.executable, str(SCRIPT), "--dir", str(sample_go_project), "--check", "sast,secrets", "--format", "json"],
             capture_output=True,
             text=True,
             timeout=60,
         )
 
         assert result.returncode in (0, 1)
-        if result.stdout:
-            data = json.loads(result.stdout)
-            assert "findings" in data
-            # Should detect SQL injection in handler.go
-            sql_findings = [f for f in data["findings"] if "sql" in f.get("type", "").lower()]
-            assert len(sql_findings) > 0
+        data = json.loads(result.stdout)
+        assert "findings" in data
+        # Should detect SQL injection in handler.go
+        sql_findings = [f for f in data["findings"] if f.get("rule_id") == "sql-injection"]
+        assert len(sql_findings) > 0
 
     def test_python_project_scan(self, sample_python_project):
         """Test scanning a Python project."""
         result = subprocess.run(
-            [sys.executable, str(SCRIPT), "--path", str(sample_python_project), "--checks", "sast,secrets", "--format", "json"],
+            [sys.executable, str(SCRIPT), "--dir", str(sample_python_project), "--check", "sast,secrets", "--format", "json"],
             capture_output=True,
             text=True,
             timeout=60,
         )
 
         assert result.returncode in (0, 1)
-        if result.stdout:
-            data = json.loads(result.stdout)
-            assert "findings" in data
-            # Should detect SQL injection in main.py
-            sql_findings = [f for f in data["findings"] if "sql" in f.get("type", "").lower()]
-            assert len(sql_findings) > 0
+        data = json.loads(result.stdout)
+        assert "findings" in data
+        # Should detect SQL injection in main.py
+        sql_findings = [f for f in data["findings"] if f.get("rule_id") == "sql-injection"]
+        assert len(sql_findings) > 0
 
     def test_ts_project_scan(self, sample_ts_project):
         """Test scanning a TypeScript project."""
         result = subprocess.run(
-            [sys.executable, str(SCRIPT), "--path", str(sample_ts_project), "--checks", "sast,secrets", "--format", "json"],
+            [sys.executable, str(SCRIPT), "--dir", str(sample_ts_project), "--check", "sast,secrets", "--format", "json"],
             capture_output=True,
             text=True,
             timeout=60,
         )
 
         assert result.returncode in (0, 1)
-        if result.stdout:
-            data = json.loads(result.stdout)
-            assert "findings" in data
-            # Should detect SQL injection in user.ts
-            sql_findings = [f for f in data["findings"] if "sql" in f.get("type", "").lower()]
-            assert len(sql_findings) > 0
+        data = json.loads(result.stdout)
+        assert "findings" in data
+        # Should detect SQL injection in user.ts
+        sql_findings = [f for f in data["findings"] if f.get("rule_id") == "sql-injection"]
+        assert len(sql_findings) > 0

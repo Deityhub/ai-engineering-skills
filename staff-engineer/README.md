@@ -109,23 +109,27 @@ All scripts are **standalone Python 3.10+** with zero external dependencies.
 
 ```bash
 # Security scan (SAST, secrets, deps, license, crypto, config)
-python scripts/scan-security.py --path . --checks sast,secrets,deps,license,crypto,config
+python scripts/scan-security.py --dir . --check sast,secrets,deps,license,crypto,config
 
 # Architecture analysis (coupling, cycles, boundaries, Mermaid diagram)
-python scripts/analyze-architecture.py --path . --format mermaid
+python scripts/analyze-architecture.py --dir . --diagram architecture.mmd --fail-on cycles,boundaries
 
 # Performance profiling (with budget enforcement)
-python scripts/profile-performance.py --command "go test -bench=." --budget "latency:p99<200ms,throughput:>1000rps"
+python scripts/profile-performance.py --dir . --command "go test -bench=." --budget "latency:p99<200ms,throughput:>1000rps"
 
 # Context optimization (relevance scoring, compression)
-python scripts/optimize-context.py --task "add user auth" --max-tokens 3000
+python scripts/optimize-context.py --review review.md --budget 3000 --output handoff.md
 
 # Refactoring suggestions (risk-assessed)
-python scripts/suggest-refactor.py --path ./src --min-risk medium --format markdown
+python scripts/suggest-refactor.py ./src --min-risk medium --format markdown
 
 # Generate ADR
 python scripts/generate-adr.py generate --title "Migrate to PostgreSQL" --context "..." --decision "..." --positive "..." --negative "..." --tags "data,migration" --deciders "Team"
 ```
+
+For `scan-security.py --format json`, the report is an object containing a
+`findings` array and a `summary` object (`total`, `by_severity`, and
+`by_check`). Use `--format sarif` for SARIF output.
 
 ---
 

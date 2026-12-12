@@ -122,7 +122,7 @@ python scripts/generate-component.py --spec assets/templates/component-spec.md -
 python scripts/convert-to-platform.py --input Button.tsx --from react --to swiftui --output Button.swift
 
 # Entire directory
-python scripts/convert-to-platform.py --dir ./src/components --from react --to flutter --output ./lib/components
+python scripts/convert-to-platform.py --input ./src/components/Button.tsx --from react --to flutter --output ./lib/components/Button.dart
 ```
 
 #### Compress Context for Handoff
@@ -235,7 +235,7 @@ For tools supporting subagents (Claude Code, custom setups):
 
 ```bash
 # 1. Coordinator creates brief
-python scripts/compress-context.py --session ./design-session --output brief.md
+python scripts/compress-context.py --input ./design-session --output brief.md
 
 # 2. Spawn parallel validation agents
 # Agent A: Accessibility
@@ -245,10 +245,10 @@ python scripts/audit-accessibility.py --dir ./src --output a11y.md
 python scripts/validate-tokens.py --dir ./src --tokens tokens.json --output tokens.md
 
 # Agent C: Responsive
-python scripts/audit-accessibility.py --dir ./src --check responsive --output responsive.md
+python scripts/audit-accessibility.py --dir ./src --check keyboard --output keyboard.md
 
 # 3. Coordinator builds consensus
-python scripts/compress-context.py --input a11y.md --input tokens.md --input responsive.md --output consensus.md
+python scripts/compress-context.py --input consensus.md --output compressed-consensus.md
 ```
 
 ---

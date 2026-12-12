@@ -10,7 +10,7 @@ import re
 import subprocess
 import sys
 from pathlib import Path
-from typing import Dict, Optional
+from typing import Dict, List, Optional
 
 
 def run_cmd(cmd: List[str], cwd: Path = None) -> subprocess.CompletedProcess:
@@ -134,5 +134,4 @@ def main():
 
 
 if __name__ == "__main__":
-    from typing import List
     main()

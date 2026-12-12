@@ -1,0 +1,39 @@
+name: Skill validation
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+      - name: Install validation tools
+        run: python -m pip install pytest PyYAML cssutils
+      - name: Smoke-test every script CLI
+        run: |
+          find . -type f -path '*/scripts/*.py' -print0 | sort -z |
+          while IFS= read -r -d '' script; do
+            echo "Checking $script"
+            python "$script" --help >/dev/null
+          done
+      - name: Run staff engineer tests
+        run: python -m pytest staff-engineer/tests -q
+      - name: Parse all eval YAML
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import yaml
+          files = sorted(Path(".").glob("*/evals/*.yaml"))
+          for path in files:
+              yaml.safe_load(path.read_text(encoding="utf-8"))
+          print(f"Parsed {len(files)} eval YAML files.")
+          PY
+      - name: Validate skill structure and eval schema
+        run: python scripts/validate-skills.py
+      - name: Check documentation CLI flags
+        run: python scripts/verify-docs.py

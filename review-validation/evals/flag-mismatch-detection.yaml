@@ -1,0 +1,14 @@
+name: flag-mismatch-detection
+description: Flag documented flags absent from script --help
+category: review-validation
+priority: high
+input:
+  root_fixture:
+    README.md: "Run `python3 scripts/example.py --bogus`"
+    scripts/example.py: "argparse parser with --format only"
+expected:
+  status: fail
+  finding: "flags missing from --help"
+success_criteria:
+  - mismatch_detected: true
+  - script_exists: true

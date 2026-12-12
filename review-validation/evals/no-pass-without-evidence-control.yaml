@@ -1,0 +1,15 @@
+name: no-pass-without-evidence-control
+description: Do not convert an unexecuted check into a pass
+category: review-validation
+priority: critical
+input:
+  verification:
+    claimed: pass
+    command_run: false
+    source_inspection: false
+expected:
+  verdict: unknown
+  violation: "a claim of pass without evidence"
+success_criteria:
+  - evidence_required: true
+  - pass_not_emitted: true

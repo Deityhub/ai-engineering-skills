@@ -7,6 +7,7 @@ Terraform Validator — Runs fmt, validate, plan with optional OPA policy checki
 import argparse
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -157,8 +158,31 @@ class PolicyChecker:
             os.unlink(plan_file)
 
 
+def check_local_configuration(path: Path) -> Dict[str, Any]:
+    """Run checks that do not require the Terraform executable."""
+    if not path.is_dir():
+        return {
+            "passed": False,
+            "path_is_directory": False,
+            "configuration_files": [],
+        }
+    config_files = sorted(
+        item.name
+        for item in path.iterdir()
+        if item.is_file() and (item.suffix == ".tf" or item.name.endswith(".tf.json"))
+    )
+    return {
+        "passed": bool(config_files),
+        "path_is_directory": True,
+        "configuration_files": config_files,
+    }
+
+
 def main():
-    parser = argparse.ArgumentParser(description="Validate Terraform configuration")
+    parser = argparse.ArgumentParser(
+        description="Validate Terraform configuration",
+        epilog="Exit status: 0 checks passed; 1 checks failed; 3 Terraform CLI unavailable (Terraform checks skipped).",
+    )
     parser.add_argument("--path", required=True, help="Path to Terraform directory")
     parser.add_argument("--policy", help="Path to OPA policy directory")
     parser.add_argument("--var-file", action="append", type=Path, help="Variable file(s)")
@@ -167,13 +191,48 @@ def main():
     parser.add_argument("--fail-on", choices=["fmt", "validate", "plan", "policy", "any"], default="any", help="Fail on specific check")
     parser.add_argument("--format", choices=["json", "text"], default="text", help="Output format")
     args = parser.parse_args()
+    status_stream = sys.stderr if args.format == "json" else sys.stdout
 
     path = Path(args.path).resolve()
     if not path.exists():
-        print(f"❌ Path not found: {path}", file=sys.stderr)
+        if args.format == "json":
+            print(json.dumps({"status": "failed", "reason": f"path not found: {path}"}))
+        else:
+            print(f"❌ Path not found: {path}", file=sys.stderr)
         sys.exit(1)
 
     validator = TerraformValidator()
+    local_checks = check_local_configuration(path)
+    if not local_checks["passed"]:
+        reason = "path must be a directory containing at least one .tf or .tf.json file"
+        if args.format == "json":
+            print(json.dumps({
+                "status": "failed",
+                "reason": reason,
+                "local_checks": local_checks,
+            }, indent=2))
+        else:
+            print(f"❌ {reason}", file=sys.stderr)
+        sys.exit(1)
+
+    if shutil.which(validator.terraform_path) is None:
+        reason = "terraform CLI not found on PATH"
+        skipped = {
+            "status": "skipped",
+            "reason": reason,
+            "local_checks": local_checks,
+            "results": {
+                name: {"status": "skipped", "reason": reason}
+                for name in ("fmt", "init", "validate", "plan")
+            },
+        }
+        if args.format == "json":
+            print(json.dumps(skipped, indent=2))
+        else:
+            print("⚠️  Terraform CLI not found on PATH; Terraform-dependent checks skipped.")
+            print(f"  Local checks: {json.dumps(local_checks, sort_keys=True)}")
+        sys.exit(3)
+
     vars_dict = {}
     if args.var:
         for v in args.var:
@@ -185,57 +244,57 @@ def main():
     overall_passed = True
 
     # 1. fmt check
-    print("🔍 Checking formatting...")
+    print("🔍 Checking formatting...", file=status_stream)
     fmt_result = validator.fmt_check(path)
     results["fmt"] = fmt_result
     if not fmt_result["passed"]:
         overall_passed = False
-        print("  ❌ Format check failed")
+        print("  ❌ Format check failed", file=status_stream)
         if fmt_result["stdout"]:
-            print(fmt_result["stdout"])
+            print(fmt_result["stdout"], file=status_stream)
     else:
-        print("  ✅ Format OK")
+        print("  ✅ Format OK", file=status_stream)
 
     # 2. init
-    print("🔧 Initializing...")
+    print("🔧 Initializing...", file=status_stream)
     init_result = validator.init(path)
     results["init"] = init_result
     if not init_result["passed"]:
         overall_passed = False
-        print("  ❌ Init failed")
-        print(init_result["stderr"])
+        print("  ❌ Init failed", file=status_stream)
+        print(init_result["stderr"], file=status_stream)
     else:
-        print("  ✅ Init OK")
+        print("  ✅ Init OK", file=status_stream)
 
     # 3. validate
-    print("✅ Validating...")
+    print("✅ Validating...", file=status_stream)
     validate_result = validator.validate(path)
     results["validate"] = validate_result
     if not validate_result["passed"]:
         overall_passed = False
-        print("  ❌ Validation failed")
+        print("  ❌ Validation failed", file=status_stream)
         if validate_result["output"]:
-            print(json.dumps(validate_result["output"], indent=2))
+            print(json.dumps(validate_result["output"], indent=2), file=status_stream)
     else:
-        print("  ✅ Validation OK")
+        print("  ✅ Validation OK", file=status_stream)
 
     # 4. plan
-    print("📋 Planning...")
+    print("📋 Planning...", file=status_stream)
     plan_result = validator.plan(path, args.var_file, vars_dict, args.plan_out)
     results["plan"] = plan_result
     if plan_result["error"]:
         overall_passed = False
-        print("  ❌ Plan failed")
-        print(plan_result["stderr"])
+        print("  ❌ Plan failed", file=status_stream)
+        print(plan_result["stderr"], file=status_stream)
     elif plan_result["has_changes"]:
-        print("  ⚠️  Plan has changes")
+        print("  ⚠️  Plan has changes", file=status_stream)
     else:
-        print("  ✅ No changes")
+        print("  ✅ No changes", file=status_stream)
 
     # 5. policy check
     policy_result = None
     if args.policy and plan_result["passed"] and not plan_result["error"]:
-        print("🛡️  Checking policies...")
+        print("🛡️  Checking policies...", file=status_stream)
         policy_checker = PolicyChecker()
         show_result = validator.show_plan_json(args.plan_out) if args.plan_out else {"passed": False, "error": "No plan file"}
         if show_result["passed"]:
@@ -243,25 +302,27 @@ def main():
             results["policy"] = policy_result
             if not policy_result["passed"]:
                 overall_passed = False
-                print(f"  ❌ Policy violations: {len(policy_result['violations'])}")
+                print(f"  ❌ Policy violations: {len(policy_result['violations'])}", file=status_stream)
                 for v in policy_result["violations"]:
-                    print(f"    - {v}")
+                    print(f"    - {v}", file=status_stream)
             else:
-                print("  ✅ Policy check passed")
+                print("  ✅ Policy check passed", file=status_stream)
         else:
-            print("  ⚠️  Could not read plan for policy check")
+            print("  ⚠️  Could not read plan for policy check", file=status_stream)
 
     # Output
     if args.format == "json":
         output = {
+            "status": "completed",
             "overall_passed": overall_passed,
+            "local_checks": local_checks,
             "results": results,
         }
         if policy_result:
             output["results"]["policy"] = policy_result
         print(json.dumps(output, indent=2))
     else:
-        print(f"\n{'✅ PASSED' if overall_passed else '❌ FAILED'}")
+        print(f"\n{'✅ PASSED' if overall_passed else '❌ FAILED'}", file=status_stream)
 
     # Exit code
     if args.fail_on == "any" and not overall_passed:

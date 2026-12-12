@@ -64,5 +64,8 @@ htmlcov/
 # Temporary files
 *.tmp
 *.temp
+*.bak
+~
+~.*
 tmp/
 temp/
