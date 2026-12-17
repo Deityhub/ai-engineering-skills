@@ -1,0 +1,247 @@
+{
+  "version": 1,
+  "description": "Canonical capability registry for the AI Engineering Company delivery lifecycle. Single source of truth for phase order, owning skill, required artifacts, and human gates. Consumed by scripts/lifecycle.py and documented in references/capability-registry.md.",
+  "gates": [
+    {
+      "name": "plan",
+      "after_phase": "plan",
+      "description": "Human approves the plan (problem, approach, acceptance criteria, risks, test strategy, rollback) before implementation."
+    },
+    {
+      "name": "review",
+      "after_phase": "review",
+      "description": "Human approves the independent review verdict before commit and PR creation."
+    },
+    {
+      "name": "deploy",
+      "after_phase": "release-ready",
+      "description": "Human approves merge and production deployment, including rollout strategy and rollback plan."
+    },
+    {
+      "name": "close",
+      "after_phase": "post-release",
+      "description": "Human approves closure after post-release verification and outcome review."
+    }
+  ],
+  "capabilities": {
+    "ui": {
+      "phase": "ui-design",
+      "skill": "design-skill",
+      "description": "User-facing UI changes: components, tokens, accessibility, responsive behavior."
+    },
+    "security": {
+      "phase": "security-assurance",
+      "skill": "security-engineering",
+      "description": "Authentication, authorization, sensitive data, trust boundaries, or public exposure."
+    },
+    "ai": {
+      "phase": "ai-assurance",
+      "skill": "ai-engineering",
+      "description": "LLM prompts, models, RAG, tool calling, guardrails, or AI evaluations."
+    },
+    "data": {
+      "phase": "data-migration",
+      "skill": "staff-engineer",
+      "description": "Database schema changes, state migrations, backfills, or data pipeline changes."
+    }
+  },
+  "phases": [
+    {
+      "name": "intake",
+      "order": 1,
+      "required": true,
+      "gate": null,
+      "skill": "ai-engineering-company",
+      "description": "Establish the project baseline: repository reconnaissance, toolchain, build/test/run commands, existing failures, datastores, environments, and constraints.",
+      "guidance": [
+        "ai-engineering-company/references/handoff-contract.md"
+      ],
+      "artifacts": [
+        "baseline.md"
+      ]
+    },
+    {
+      "name": "plan",
+      "order": 2,
+      "required": true,
+      "gate": "plan",
+      "skill": "product-engineering",
+      "description": "Produce the single plan/PRD artifact: problem, evidence, scope, acceptance criteria, risks, test strategy, feature flag, rollout, and rollback plan.",
+      "guidance": [
+        "ai-engineering-company/assets/templates/plan.md",
+        "product-engineering/references/product-strategy.md"
+      ],
+      "artifacts": [
+        "plan.md"
+      ]
+    },
+    {
+      "name": "ui-design",
+      "order": 3,
+      "required": false,
+      "capability": "ui",
+      "gate": null,
+      "skill": "design-skill",
+      "description": "Design specification: components, tokens, layout, accessibility notes, and responsive behavior for user-facing changes.",
+      "guidance": [
+        "design-skill/assets/templates/component-spec.md",
+        "design-skill/references/accessibility-checklist.md"
+      ],
+      "artifacts": [
+        "design-spec.md"
+      ]
+    },
+    {
+      "name": "security-assurance",
+      "order": 4,
+      "required": false,
+      "capability": "security",
+      "gate": null,
+      "skill": "security-engineering",
+      "description": "Threat model, trust boundaries, secrets review, and supply-chain checks for security-relevant changes.",
+      "guidance": [
+        "security-engineering/references/threat-modeling-stride.md",
+        "security-engineering/references/handoff.md"
+      ],
+      "artifacts": [
+        "threat-model.md"
+      ]
+    },
+    {
+      "name": "ai-assurance",
+      "order": 5,
+      "required": false,
+      "capability": "ai",
+      "gate": null,
+      "skill": "ai-engineering",
+      "description": "Prompt/eval baseline, guardrails, retrieval grounding, and cost/latency budgets for AI-bearing changes.",
+      "guidance": [
+        "ai-engineering/references/llm-eval-harness.md",
+        "ai-engineering/references/handoff.md"
+      ],
+      "artifacts": [
+        "eval-report.md"
+      ]
+    },
+    {
+      "name": "data-migration",
+      "order": 6,
+      "required": false,
+      "capability": "data",
+      "gate": null,
+      "skill": "staff-engineer",
+      "description": "Migration plan using expand/backfill/contract, idempotent backfills, data validation, and rollback/restore testing.",
+      "guidance": [
+        "staff-engineer/references/data-migration.md"
+      ],
+      "artifacts": [
+        "migration-plan.md"
+      ]
+    },
+    {
+      "name": "build",
+      "order": 7,
+      "required": true,
+      "gate": null,
+      "skill": "staff-engineer",
+      "description": "Implement the approved plan: code, components, infrastructure, and migrations, following repository conventions.",
+      "guidance": [
+        "staff-engineer/references/architecture-principles.md",
+        "staff-engineer/references/testing-patterns.md"
+      ],
+      "artifacts": [
+        "change-summary.md"
+      ]
+    },
+    {
+      "name": "verify",
+      "order": 8,
+      "required": true,
+      "gate": null,
+      "skill": "review-validation",
+      "description": "Execute the test strategy with real commands: lint, typecheck, unit/integration/contract/E2E tests, accessibility, and performance checks. Record observed results only.",
+      "guidance": [
+        "review-validation/references/test-strategy.md",
+        "review-validation/references/evidence-standards.md"
+      ],
+      "artifacts": [
+        "test-report.md"
+      ]
+    },
+    {
+      "name": "review",
+      "order": 9,
+      "required": true,
+      "gate": "review",
+      "skill": "review-validation",
+      "description": "Independent review of the diff against acceptance criteria. Emit exactly one verdict: pass, pass-with-caveats, or fail, with file:line evidence.",
+      "guidance": [
+        "review-validation/references/review-protocol.md",
+        "review-validation/references/code-review-checklist.md",
+        "review-validation/references/review-feedback.md",
+        "review-validation/references/release-acceptance.md"
+      ],
+      "artifacts": [
+        "review-verdict.md"
+      ]
+    },
+    {
+      "name": "docs",
+      "order": 10,
+      "required": true,
+      "gate": null,
+      "skill": "product-engineering",
+      "description": "Update the documentation surface affected by the change: setup, API, user guides, migration notes, known issues, and support handoff.",
+      "guidance": [
+        "product-engineering/references/documentation-ownership.md"
+      ],
+      "artifacts": [
+        "docs-update.md"
+      ]
+    },
+    {
+      "name": "release-ready",
+      "order": 11,
+      "required": true,
+      "gate": "deploy",
+      "skill": "platform-engineer",
+      "description": "Release readiness: changelog, version bump decision, feature flag configuration, runbook, rollback rehearsal, and monitoring checks.",
+      "guidance": [
+        "ai-engineering-company/references/release-management.md",
+        "platform-engineer/references/deploy-adapters.md"
+      ],
+      "artifacts": [
+        "release-checklist.md"
+      ]
+    },
+    {
+      "name": "deploy",
+      "order": 12,
+      "required": true,
+      "gate": null,
+      "skill": "platform-engineer",
+      "description": "Execute the declared deploy commands (staging first), capture output, and verify health checks and SLOs. Unknown deploy path blocks the phase.",
+      "guidance": [
+        "platform-engineer/references/deploy-adapters.md"
+      ],
+      "artifacts": [
+        "deploy-log.md",
+        "health-check.md"
+      ]
+    },
+    {
+      "name": "post-release",
+      "order": 13,
+      "required": true,
+      "gate": "close",
+      "skill": "product-engineering",
+      "description": "Verify production behavior, collect product and guardrail metrics, triage feedback, clean up flags, and decide adopt/iterate/rollback/retire.",
+      "guidance": [
+        "product-engineering/references/post-launch.md"
+      ],
+      "artifacts": [
+        "post-release-review.md"
+      ]
+    }
+  ]
+}

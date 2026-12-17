@@ -39,12 +39,32 @@ def score(criterion, corpus):
             sorted(matches))
 
 
+def load_evidence(path):
+    entries = []
+    for line in Path(path).read_text(encoding="utf-8").splitlines():
+        if line.strip():
+            entries.append(json.loads(line))
+    return entries
+
+
+def evidence_matches(criterion, entries):
+    words = {word.lower() for word in re.findall(r"[A-Za-z][A-Za-z0-9_-]{4,}", criterion)}
+    matched = []
+    for entry in entries:
+        text = " ".join(filter(None, [entry.get("artifact"), entry.get("summary")])).lower()
+        hits = [word for word in words if word in text]
+        if words and len(hits) / len(words) >= 0.6:
+            matched.append(f"{entry.get('phase')}/{entry.get('artifact')}")
+    return matched
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--requirements", required=True)
     parser.add_argument("--diff", default="")
     parser.add_argument("--files", nargs="*")
     parser.add_argument("--root", default=".")
+    parser.add_argument("--evidence", help="Lifecycle evidence ledger (evidence.jsonl) to cross-reference")
     parser.add_argument("--format", choices=["markdown", "json"], default="markdown")
     args = parser.parse_args()
     root = Path(args.root)
@@ -62,19 +82,28 @@ def main():
         full = root / path
         if full.is_file():
             corpus += "\n" + full.read_text(encoding="utf-8", errors="replace")
+    evidence_entries = load_evidence(args.evidence) if args.evidence else []
     matrix = []
     for criterion in criteria:
         status, matches = score(criterion, corpus)
-        matrix.append({"criterion": criterion, "status": status,
-                       "matched_terms": matches, "implementation_files": paths})
+        row = {"criterion": criterion, "status": status,
+               "matched_terms": matches, "implementation_files": paths}
+        if evidence_entries:
+            row["evidence"] = evidence_matches(criterion, evidence_entries)
+            if row["evidence"] and status != "uncovered":
+                row["status"] = "verified"
+        matrix.append(row)
     if args.format == "json":
-        print(json.dumps(matrix, indent=2))
+        payload = matrix if not evidence_entries else {"matrix": matrix, "evidence_entries": len(evidence_entries)}
+        print(json.dumps(payload, indent=2))
     else:
         print("# Acceptance Traceability Matrix")
         for row in matrix:
             print(f"- **{row['status']}** — {row['criterion']}")
-            print("  - implementation/files: " + ", ".join(row["implementation_files"]) or "  - implementation/files: (none)")
-    return 1 if any(row["status"] == "uncovered" for row in matrix) else 0
+            print("  - implementation/files: " + (", ".join(row["implementation_files"]) or "(none)"))
+            if "evidence" in row:
+                print("  - evidence: " + (", ".join(row["evidence"]) or "(none)"))
+    return 1 if any(row["status"] in ("uncovered",) for row in matrix) else 0
 
 
 if __name__ == "__main__":

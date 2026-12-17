@@ -58,6 +58,7 @@ Build LLM applications with measurable quality, bounded cost, observable behavio
 - [Guardrails](./references/guardrails.md)
 - [Cost and latency](./references/cost-latency.md)
 - [Tool calling](./references/tool-calling.md)
+- [Lifecycle handoff contract](./references/handoff.md) — what the `ai-assurance` phase produces
 
 ## Scripts
 

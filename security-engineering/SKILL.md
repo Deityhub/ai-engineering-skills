@@ -31,6 +31,7 @@ Assess trust boundaries, supply-chain integrity, secrets, delivery pipelines, an
 - [Secrets management](./references/secrets-management.md)
 - [CI/CD hardening](./references/cicd-hardening.md)
 - [Security incident response](./references/security-incident-response.md)
+- [Lifecycle handoff contract](./references/handoff.md) — what the `security-assurance` phase produces
 - Staff Engineer code-level security: [security-playbook.md](../staff-engineer/references/security-playbook.md)
 
 ## Scripts

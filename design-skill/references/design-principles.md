@@ -75,7 +75,7 @@ Props: `variant`, `size`, `disabled`, `loading` — consistent naming.
 ---
 
 ## Agentic Delegation
-- **Extract context**: `scripts/compress-context.py` → token diff + decisions + findings
+- **Extract context**: `../ai-engineering-company/scripts/compress-context.py` → token diff + decisions + findings
 - **Parallel validate**: Multiple agents run `audit-accessibility.py` / `validate-tokens.py` on different components
 - **Consensus**: `design-review-protocol.md` for structured validation
 - **Handoff**: Compressed context + specs = minimal context waste

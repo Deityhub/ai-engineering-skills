@@ -1,0 +1,33 @@
+name: routing-registry-coverage
+description: The capability registry routes every lifecycle phase to an installed delivery skill and defines all four human gates.
+category: orchestration
+priority: high
+input:
+  prompt: Inspect the capability registry used for delivery routing.
+expected:
+  all_capabilities_mapped: true
+  four_gates_defined: true
+success_criteria:
+- Each conditional capability maps to its phase and owning skill.
+- Exactly the plan, review, deploy, and close gates are defined.
+- The registry declares artifacts for every phase.
+harness:
+  steps:
+    - name: registry-coverage
+      script: ai-engineering-company/scripts/lifecycle.py
+      command: ["registry", "--json"]
+      assertions:
+        - path: ok
+          equals: true
+        - path: capabilities.ui.skill
+          equals: design-skill
+        - path: capabilities.security.skill
+          equals: security-engineering
+        - path: capabilities.ai.skill
+          equals: ai-engineering
+        - path: capabilities.data.skill
+          equals: staff-engineer
+        - path: gates
+          min_items: 4
+        - path: phases
+          min_items: 13

@@ -88,7 +88,6 @@ staff-engineer/
 │   ├── scan-security.py
 │   ├── analyze-architecture.py
 │   ├── profile-performance.py
-│   ├── optimize-context.py
 │   ├── suggest-refactor.py
 │   └── generate-adr.py
 ├── evals/                      # Test cases
@@ -117,8 +116,8 @@ python scripts/analyze-architecture.py --dir . --diagram architecture.mmd --fail
 # Performance profiling (with budget enforcement)
 python scripts/profile-performance.py --dir . --command "go test -bench=." --budget "latency:p99<200ms,throughput:>1000rps"
 
-# Context optimization (relevance scoring, compression)
-python scripts/optimize-context.py --review review.md --budget 3000 --output handoff.md
+# Context compression for agent handoffs (canonical shared script)
+python ../ai-engineering-company/scripts/compress-context.py --review review.md --budget 3000 --output handoff.md
 
 # Refactoring suggestions (risk-assessed)
 python scripts/suggest-refactor.py ./src --min-risk medium --format markdown
@@ -175,7 +174,7 @@ Feature: "Add real-time notifications"
 └── Coordinator: Consensus, integration, deploy
 ```
 
-Context handoff via `scripts/optimize-context.py` compresses to <3000 tokens.
+Context handoff via the shared `ai-engineering-company/scripts/compress-context.py` compresses to <3000 tokens.
 
 ---
 

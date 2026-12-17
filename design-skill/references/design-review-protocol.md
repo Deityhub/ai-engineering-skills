@@ -303,13 +303,10 @@ async def run_design_review(scope: ReviewScope):
 
 ## Context Compression for Handoff
 
-Use `scripts/compress-context.py` to summarize review for next phase:
+Use the canonical shared compressor to summarize review for the next phase:
 
 ```bash
-python scripts/compress-context.py \
-  --input consensus-report.md \
-  --output handoff-summary.md \
-  --max-tokens 2000
+python ../ai-engineering-company/scripts/compress-context.py --review consensus-report.md --output handoff-summary.md --budget 2000
 ```
 
 Output includes:

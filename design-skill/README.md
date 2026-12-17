@@ -60,8 +60,7 @@ design-skill/
 │   ├── audit-accessibility.py    # WCAG violation scanner
 │   ├── validate-tokens.py        # Magic number detector + auto-fix
 │   ├── generate-component.py     # Spec → React/Vue/HTML/SwiftUI/Flutter
-│   ├── convert-to-platform.py    # Cross-platform component conversion
-│   └── compress-context.py       # Design decision summarization
+│   └── convert-to-platform.py    # Cross-platform component conversion
 ├── assets/templates/             # 📄 Starter templates
 │   ├── component-spec.md
 │   ├── page-spec.md
@@ -128,8 +127,8 @@ python scripts/audit-accessibility.py --dir ./src --check contrast,forms &
 python scripts/validate-tokens.py --dir ./src --tokens tokens.json &
 python scripts/audit-accessibility.py --dir ./src --check keyboard &
 
-# Consensus + handoff
-python scripts/compress-context.py --input ./design-review.md --max-tokens 3000 --output handoff.md
+# Consensus + handoff (canonical shared script)
+python ../ai-engineering-company/scripts/compress-context.py --review ./design-review.md --budget 3000 --output handoff.md
 ```
 
 ---
@@ -143,7 +142,7 @@ python scripts/compress-context.py --input ./design-review.md --max-tokens 3000 
 | `validate-tokens.py` | Find magic numbers, suggest tokens | Files/dir + tokens | Report + optional auto-fix |
 | `generate-component.py` | Spec → component code (6 frameworks) | Spec markdown | Component files |
 | `convert-to-platform.py` | Transform component between platforms | Component files | Converted component files |
-| `compress-context.py` | Summarize design decisions for handoff | Reports/tokens | Compressed markdown |
+| (shared) `../ai-engineering-company/scripts/compress-context.py` | Summarize design decisions for handoff | Reports/tokens | Compressed markdown |
 
 ---
 

@@ -5,42 +5,55 @@
 ### Request
 {{REQUEST_DESCRIPTION}}
 
-### DAG Execution
-- **DAG ID**: {{DAG_ID}}
-- **Mode**: {{MODE}} (Full Agentic Loop / Targeted Skills / Single Skill)
-- **Skills Used**: {{SKILLS_LIST}}
+### Lifecycle Run
+- **Run ID**: {{RUN_ID}}
+- **Capabilities**: {{CAPABILITIES}} (ui / security / ai / data as selected)
+- **State**: `.ai-company/state.json` — phases and gates below
 
 ---
 
-## 📋 Changes Summary
-| Skill | Agent | Output | Status |
-|-------|-------|--------|--------|
-| Product Engineering | Planner | PRD + Experiment Design | {{PRODUCT_STATUS}} |
-| Design | Designer | Component Specs + Tokens + A11y Audit | {{DESIGN_STATUS}} |
-| Staff Engineer | Security | SAST + Secrets + Threat Model | {{SECURITY_STATUS}} |
-| Staff Engineer | Performance | Baseline + Budgets | {{PERF_STATUS}} |
-| Staff Engineer | Architect | ADRs + Boundary Check | {{ARCH_STATUS}} |
-| Staff Engineer | Coder | Implementation + Tests | {{CODE_STATUS}} |
-| Design | Designer | Cross-platform Components | {{COMPONENT_STATUS}} |
-| Platform Engineer | Platform | Terraform + K8s + CI/CD | {{INFRA_STATUS}} |
-| Staff Engineer | Tester | Integration + Contract Tests | {{TEST_STATUS}} |
+## 📋 Phase Summary
+| Phase | Skill | Artifact | Status |
+|-------|-------|----------|--------|
+| intake | ai-engineering-company | baseline.md | {{INTAKE_STATUS}} |
+| plan (gate: plan) | product-engineering | plan.md | {{PLAN_STATUS}} |
+| ui-design | design-skill | design-spec.md | {{DESIGN_STATUS}} |
+| security-assurance | security-engineering | threat-model.md | {{SECURITY_STATUS}} |
+| ai-assurance | ai-engineering | eval-report.md | {{AI_STATUS}} |
+| data-migration | staff-engineer | migration-plan.md | {{DATA_STATUS}} |
+| build | staff-engineer | change-summary.md | {{BUILD_STATUS}} |
+| verify | review-validation | test-report.md | {{VERIFY_STATUS}} |
+| review (gate: review) | review-validation | review-verdict.md | {{REVIEW_STATUS}} |
+| docs | product-engineering | docs-update.md | {{DOCS_STATUS}} |
+| release-ready (gate: deploy) | platform-engineer | release-checklist.md | {{RELEASE_STATUS}} |
+| deploy | platform-engineer | deploy-log.md, health-check.md | {{DEPLOY_STATUS}} |
+| post-release (gate: close) | product-engineering | post-release-review.md | {{POST_RELEASE_STATUS}} |
+
+Phases marked N/A include their recorded reason in `.ai-company/state.json`.
 
 ---
 
-## ✅ Validation Gates
+## ✅ Validation Evidence
 
-| Gate | Tool | Result | Details |
-|------|------|--------|---------|
-| Security Scan | `scan-security.py` | {{SECURITY_GATE}} | {{SECURITY_DETAILS}} |
-| Performance Baseline | `profile-performance.py` | {{PERF_GATE}} | {{PERF_DETAILS}} |
-| Architecture Review | `analyze-architecture.py` | {{ARCH_GATE}} | {{ARCH_DETAILS}} |
-| Test Suite | Language-specific | {{TEST_GATE}} | {{TEST_DETAILS}} |
-| Accessibility Audit | `audit-accessibility.py` | {{A11Y_GATE}} | {{A11Y_DETAILS}} |
-| Infrastructure Validation | `validate-terraform.py` + `analyze-k8s.py` | {{INFRA_GATE}} | {{INFRA_DETAILS}} |
+Every row links to an evidence entry in `.ai-company/evidence.jsonl` (command, exit code, output).
+
+| Check | Tool | Result | Evidence |
+|-------|------|--------|----------|
+| Security Scan | `scan-security.py` | {{SECURITY_GATE}} | {{SECURITY_EVIDENCE}} |
+| Performance Baseline | `profile-performance.py` | {{PERF_GATE}} | {{PERF_EVIDENCE}} |
+| Architecture Review | `analyze-architecture.py` | {{ARCH_GATE}} | {{ARCH_EVIDENCE}} |
+| Test Suite | Language-specific | {{TEST_GATE}} | {{TEST_EVIDENCE}} |
+| Accessibility Audit | `audit-accessibility.py` | {{A11Y_GATE}} | {{A11Y_EVIDENCE}} |
+| Infrastructure Validation | `validate-terraform.py` + `analyze-k8s.py` | {{INFRA_GATE}} | {{INFRA_EVIDENCE}} |
 
 ---
 
-## 🤝 Consensus
+## 🤝 Review Verdict & Consensus
+
+**Independent verdict** (review-validation): {{VERDICT}} — {{VERDICT_SUMMARY}}
+
+Optional multi-agent consensus (when a phase decomposes into parallel agents, via
+`scripts/consensus.py`):
 
 | Agent | Vote | Confidence | Reasoning |
 |-------|------|------------|-----------|

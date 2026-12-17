@@ -47,15 +47,19 @@ ${user_stories}
 |------|------------|--------|------------|
 ${risks}
 
+## Test Strategy
+${test_strategy}
+
 ## Rollout Plan
 1. Internal dogfood → 2. Beta (${beta_percent}%) → 3. Gradual rollout (${rollout_steps}) → 4. Full launch
-- Feature flag: \`${feature_flag}\`
-- Rollback: Single-click via flag
+- Feature flag: \`${feature_flag}\` (default: off)
+- Rollback: ${rollback_plan}
 
 ## Post-Launch
 - Success review: ${review_date} (2 weeks post-launch)
 - Metrics dashboard: ${dashboard_link}
 - Retrospective: ${retro_date}
+- Close-out decision criteria: adopt / iterate / rollback / retire (see references/post-launch.md)
 """)
 
 
@@ -95,6 +99,8 @@ def main():
         data_model = input("Data model changes: ").strip()
         migration = input("Migration strategy: ").strip()
         risks = input("Risks (Risk|Likelihood|Impact|Mitigation per line):\n")
+        test_strategy = input("Test strategy (one per line, blank for defaults):\n").strip() or "- Unit: business logic and error paths\n- Integration: critical paths\n- E2E: critical user journeys"
+        rollback_plan = input("Rollback plan: ").strip() or "Feature flag off -> git revert -> migration down (if schema changed) -> backup restore"
         feature_flag = input("Feature flag name: ").strip()
         beta_percent = input("Beta %: ").strip() or "5"
         rollout_steps = input("Rollout steps (e.g., 25/50/100): ").strip() or "25/50/100"
@@ -129,6 +135,8 @@ def main():
         data_model = overrides.get("data_model", "TBD")
         migration = overrides.get("migration", "TBD")
         risks = overrides.get("risks", "Technical complexity|Medium|High|Spike first\nScope creep|High|Medium|Strict scope")
+        test_strategy = overrides.get("test_strategy", "- Unit: business logic and error paths (>=80% new code)\n- Integration: critical paths with real dependencies\n- Contract: API boundaries\n- E2E: critical user journeys\n- Accessibility: WCAG 2.1 AA audit when UI changes")
+        rollback_plan = overrides.get("rollback_plan", "Feature flag off (instant) -> git revert + redeploy -> migration down (if schema changed) -> backup restore (last resort)")
         feature_flag = overrides.get("feature_flag", "feature-" + feature_name.lower().replace(" ", "-"))
         beta_percent = str(overrides.get("beta_percent", "5"))
         rollout_steps = overrides.get("rollout_steps", "25/50/100")
@@ -168,6 +176,8 @@ def main():
         data_model=data_model,
         migration=migration,
         risks=risks_table,
+        test_strategy=test_strategy,
+        rollback_plan=rollback_plan,
         feature_flag=feature_flag,
         beta_percent=beta_percent,
         rollout_steps=rollout_steps,

@@ -371,10 +371,7 @@ load_skill("product-engineering")
 ### CLI Scripts
 ```bash
 python scripts/generate-prd.py --context "Add real-time notifications" --template feature
-python scripts/design-experiment.py --hypothesis "New onboarding increases activation" --metric activation_rate --mde 0.05
-python scripts/prioritize.py --framework rice --features features.csv
-python scripts/define-metrics.py --north-star "Weekly active workspaces"
-python scripts/weekly-update.py --github-org myorg --jira-project TEAM --mixpanel-project 12345
+python scripts/check-instrumentation.py --events events.json --dir ./src
 ```
 
 ---

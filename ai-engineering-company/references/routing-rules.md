@@ -1,152 +1,61 @@
-# Routing Rules — Intelligent Skill Selection
+# Routing Rules — Registry-Driven Skill Selection
 
-## Overview
-The AI Engineering Company uses intelligent routing to determine which skills to engage for any given request. This document defines the routing logic, keyword mappings, and decision criteria.
+Routing is derived from `assets/registry.json`, the single source of truth for the delivery
+lifecycle. This document explains how requests map to phases, capabilities, and skills. Keyword
+guessing is a fallback for human readers, never the mechanism.
 
-## Skill Keyword Mapping
+## Mechanism
 
-| Skill | Primary Keywords | Secondary Keywords | Weight |
-|-------|------------------|-------------------|--------|
-| **product-engineering** | strategy, vision, roadmap, prd, experiment, metrics, north star, okr, discovery, prioritize | rice, wsjf, kano, ab test, feature flag, stakeholder, user interview, jobs to be done | 1.0 |
-| **design-skill** | ui, ux, design, component, token, accessibility, a11y, wcag, figma, responsive | breakpoint, color, typography, dark mode, design system, cross-platform, swiftui, flutter | 1.0 |
-| **staff-engineer** | code, architecture, security, performance, refactor, adr, sql injection, cache, database | api, microservice, monolith, clean code, solid, coupling, cohesion, testing, profiling | 1.0 |
-| **platform-engineer** | terraform, kubernetes, k8s, ci/cd, pipeline, github actions, gitlab ci, observability | prometheus, grafana, loki, tempo, slo, sli, error budget, incident, runbook, finops | 1.0 |
-| **agentic-orchestration** | agent, workflow, dag, consensus, delegation, orchestration, multi-agent, parallel | validation, human-in-the-loop, hitl, critic, red-team, coordination | 1.0 |
+1. `scripts/lifecycle.py init "<request>" --capabilities <list>` builds the run from the registry:
+   required phases always run; conditional phases run only when their capability is selected.
+2. Capability selection is a judgment call made at intake from the request and the repository:
 
-## Routing Algorithm
+| Capability | Phase | Select when the request involves |
+|---|---|---|
+| `ui` | ui-design | User-facing components, pages, tokens, accessibility, responsive behavior |
+| `security` | security-assurance | Auth/authz, sessions, tokens, personal or sensitive data, payments, uploads, public exposure, new high-risk dependencies |
+| `ai` | ai-assurance | Prompts, model selection/routing, RAG, tool calling, guardrails, structured outputs, AI evaluations |
+| `data` | data-migration | Database schema, stored state, event payloads, backfills, data pipelines |
 
-```
-1. Tokenize request (lowercase, remove punctuation)
-2. Score each skill: count keyword matches × weight
-3. Apply thresholds:
-   - Score ≥ 3 → Skill required
-   - Score 1-2 → Skill optional
-   - Score 0 → Skill not needed
-4. Determine mode:
-   - 0 skills → Default full stack (Product, Design, Staff Eng, Platform)
-   - 1 skill → Single skill mode
-   - 2 skills → Targeted parallel mode
-   - ≥3 skills → Full agentic loop
-5. Always add agentic-orchestration for multi-skill modes
-```
+3. When unsure whether a capability applies, select it — a selected phase can be marked `na`
+   with a recorded reason; a missing phase cannot be added after the fact without re-planning.
 
-## Mode Definitions
+## Phase ownership (from the registry)
 
-### Single Skill Mode
-- **Trigger**: Request clearly maps to one domain
-- **Execution**: Direct delegation to that skill
-- **Validation**: Skill's internal validation gates
-- **Example**: "Fix SQL injection in user service" → Staff Engineer only
+| Phase | Skill | Gate |
+|---|---|---|
+| intake | ai-engineering-company | — |
+| plan | product-engineering | plan |
+| ui-design (conditional) | design-skill | — |
+| security-assurance (conditional) | security-engineering | — |
+| ai-assurance (conditional) | ai-engineering | — |
+| data-migration (conditional) | staff-engineer | — |
+| build | staff-engineer | — |
+| verify | review-validation | — |
+| review | review-validation | review |
+| docs | product-engineering | — |
+| release-ready | platform-engineer | deploy |
+| deploy | platform-engineer | — |
+| post-release | product-engineering | close |
 
-### Targeted Parallel Mode
-- **Trigger**: Two clearly distinct domains
-- **Execution**: Parallel delegation to both skills
-- **Validation**: Cross-skill validation + consensus
-- **Example**: "Design and implement new dashboard" → Design + Staff Engineer
+## Scope tiering (cost control)
 
-### Full Agentic Loop
-- **Trigger**: Complex request spanning 3+ domains OR ambiguous request
-- **Execution**: Full DAG with all 5 skills
-- **Validation**: All gates + weighted consensus + HITL
-- **Example**: "Add real-time notifications with WebSocket" → All 5 skills
+- **Tier 1 — Fast path**: single-concern edits (bugfix, isolated refactor). Route directly to one
+  specialist skill; skip the lifecycle. Human approval is still required before commit, PR, and
+  deploy (`references/git-workflow.md`).
+- **Tier 2 — Feature**: multi-file feature or new flow. Full lifecycle; select only the
+  capabilities the request implies.
+- **Tier 3 — System**: new product or cross-cutting change. Full lifecycle plus in-phase
+  parallel decomposition (`scripts/run-dag.py`, `scripts/consensus.py`).
 
-## Ambiguity Resolution
+The registry's phase order and gate bindings are enforced by `lifecycle.py`; this document and
+the registry must never disagree — change the registry first, then sync the tables here.
 
-| Ambiguity | Resolution |
-|-----------|------------|
-| No clear keywords | Default to full agentic loop (safe default) |
-| Conflicting keywords | Score-based, higher score wins |
-| "Build X" without context | Full agentic loop (needs strategy + design + build + deploy) |
-| "Fix bug" without details | Staff Engineer + targeted routing based on bug type |
+## Ambiguity resolution
 
-## Skill Dependency Graph
-
-```
-                    ┌─────────────────┐
-                    │  PRODUCT ENG    │
-                    │  (Strategy)     │
-                    └────────┬────────┘
-                             │
-              ┌──────────────┼──────────────┐
-              ▼              ▼              ▼
-       ┌─────────────┐ ┌─────────────┐ ┌─────────────┐
-       │   DESIGN    │ │ STAFF ENG   │ │  PLATFORM   │
-       │  (Specs)    │ │  (Arch)     │ │  (Infra)    │
-       └──────┬──────┘ └──────┬──────┘ └──────┬──────┘
-              │               │               │
-              └───────────────┼───────────────┘
-                              ▼
-                    ┌─────────────────┐
-                    │  IMPLEMENTATION │
-                    │  (Staff Eng)    │
-                    └────────┬────────┘
-                             │
-              ┌──────────────┼──────────────┐
-              ▼              ▼              ▼
-       ┌─────────────┐ ┌─────────────┐ ┌─────────────┐
-       │  SECURITY   │ │ PERFORMANCE │ │   TESTING   │
-       └──────┬──────┘ └──────┬──────┘ └──────┬──────┘
-              │               │               │
-              └───────────────┼───────────────┘
-                              ▼
-                    ┌─────────────────┐
-                    │   CONSENSUS     │
-                    │ (Orchestration) │
-                    └────────┬────────┘
-                             │
-                             ▼
-                    ┌─────────────────┐
-                    │   HITL GATE     │
-                    └────────┬────────┘
-                             │
-                             ▼
-                    ┌─────────────────┐
-                    │    DEPLOY       │
-                    │  (Platform)     │
-                    └────────┬────────┘
-                             │
-                             ▼
-                    ┌─────────────────┐
-                    │    RELEASE      │
-                    │ (Orchestration) │
-                    └─────────────────┘
-```
-
-## Routing Examples
-
-| User Request | Mode | Skills | Reasoning |
-|--------------|------|--------|-----------|
-| "Add dark mode toggle" | Targeted | Design, Staff Eng | UI + implementation |
-| "Design new onboarding flow" | Targeted | Product, Design | Strategy + specs |
-| "Set up CI/CD pipeline" | Targeted | Platform, Staff Eng | Infra + arch |
-| "Add real-time notifications" | Full Loop | All 5 | Spans all domains |
-| "Optimize database queries" | Single | Staff Eng | Pure perf |
-| "Audit WCAG compliance" | Single | Design | Pure a11y |
-| "Prioritize Q3 roadmap" | Single | Product | Pure prioritization |
-| "Build user authentication" | Full Loop | All 5 | Security + UI + API + Infra |
-
-## Configuration
-
-Routing can be customized via `routing-config.yaml`:
-
-```yaml
-skills:
-  product-engineering:
-    keywords: [strategy, vision, roadmap, prd, experiment, ...]
-    weight: 1.0
-    threshold: 2
-
-modes:
-  full_agentic_loop:
-    min_skills: 3
-    always_include_orchestration: true
-  targeted_parallel:
-    min_skills: 2
-    max_skills: 2
-  single_skill:
-    max_skills: 1
-
-defaults:
-  ambiguous_request: full_agentic_loop
-  include_orchestration_for_multi: true
-```
+| Situation | Resolution |
+|---|---|
+| Request is a question, not a build | Do not route; answer directly |
+| Single-discipline build | Tier 1 fast path |
+| Build with unclear risk surface | Select the conservative capability set; mark phases `na` with reasons if they turn out not to apply |
+| Incident/outage | Not a lifecycle run: use the incident workflow (`platform-engineer/references/sre-practices.md`, `security-engineering/references/security-incident-response.md`) |

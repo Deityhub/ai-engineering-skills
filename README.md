@@ -9,53 +9,47 @@
 ```
 ┌─────────────────────────────────────────────────────────────────────────────┐
 │                         AI ENGINEERING COMPANY                              │
+│              (root orchestrator: lifecycle state machine + gates)           │
 ├─────────────────────────────────────────────────────────────────────────────┤
 │                                                                             │
 │   ┌──────────────┐    ┌──────────────┐    ┌──────────────┐    ┌──────────┐ │
 │   │   PRODUCT    │───▶│   DESIGN     │───▶│  STAFF ENG   │───▶│ PLATFORM │ │
 │   │ ENGINEERING  │    │   (UI/UX)    │    │  (CODE)      │    │  (INFRA) │ │
-│   └──────┬───────┘    └──────┬───────┘    └──────┬───────┘    └────┬─────┘ │
-│          │                   │                   │                 │       │
-│          ▼                   ▼                   ▼                 ▼       │
-│   ┌─────────────────────────────────────────────────────────────────────┐  │
-│   │                    AGENTIC ORCHESTRATION                            │  │
-│   │         (Task Decomposition • Consensus • Validation • HITL)        │  │
-│   └─────────────────────────────────────────────────────────────────────┘  │
+│   └──────────────┘    └──────────────┘    └──────────────┘    └──────────┘ │
 │                                                                             │
+│   ┌──────────────┐    ┌──────────────┐    ┌──────────────────────────────┐ │
+│   │   SECURITY   │    │     AI       │    │    REVIEW & VALIDATION       │ │
+│   │ ENGINEERING  │    │ ENGINEERING  │    │  (QA + independent verdicts) │ │
+│   └──────────────┘    └──────────────┘    └──────────────────────────────┘ │
+│                                                                             │
+│        intake → plan → build → verify → review → release → measure          │
+│        (evidence ledger • four human gates • capability registry)           │
 └─────────────────────────────────────────────────────────────────────────────┘
 ```
 
-The collection also includes newer skills: **review-validation** (review and verify
-changes), **ai-engineering** and **security-engineering** (specialist engineering
-roles), plus **skill-author**, which documents the house structure for new skills.
+The collection also includes **review-validation** (quality ownership and independent
+verification), **ai-engineering** and **security-engineering** (specialist engineering
+roles), plus **skill-author**, which documents the house structure for new skills and is
+repo-internal rather than part of the delivery catalog.
 
 ---
 
 ## 🎯 The Agentic Development Loop
 
 ```
-┌─────────────┐     ┌─────────────┐     ┌─────────────┐     ┌─────────────┐
-│  STRATEGY   │────▶│   DESIGN    │────▶│   BUILD     │────▶│   SHIP      │
-│  (Product)  │     │  (Design)   │     │ (Staff Eng) │     │ (Platform)  │
-└─────────────┘     └─────────────┘     └─────────────┘     └─────────────┘
-       │                   │                   │                   │
-       ▼                   ▼                   ▼                   ▼
-  Vision & OKRs      Specs & Tokens       Code & Tests        IaC & Deploy
-  Discovery          Components           Architecture        Observability
-  Prioritization     Accessibility        Security            SRE
-  Experiments        Responsive           Performance         Cost Control
-       │                   │                   │                   │
-       └─────────────────┴─────────────────┴─────────────────┘
-                              │
-                              ▼
-                    ┌─────────────────┐
-                    │  ORCHESTRATION  │
-                    │  (Coordination) │
-                    │  - DAG Planning │
-                    │  - Validation   │
-                    │  - Consensus    │
-                    │  - HITL Gates   │
-                    └─────────────────┘
+┌─────────┐  ┌─────────┐  ┌─────────┐  ┌─────────┐  ┌─────────┐  ┌─────────┐
+│ INTAKE  │─▶│  PLAN   │─▶│  BUILD  │─▶│ VERIFY  │─▶│ REVIEW  │─▶│ RELEASE │
+│ baseline│  │ + gate  │  │         │  │  (QA)   │  │ + gate  │  │ + gate  │
+└─────────┘  └─────────┘  └─────────┘  └─────────┘  └─────────┘  └────┬────┘
+      conditional phases (ui / security / ai / data) insert after PLAN  │
+                                                                        ▼
+                     ┌─────────────────────────────────────────────────────┐
+                     │  POST-RELEASE → outcome verified (close gate)       │
+                     │  metrics • feedback • flag cleanup • adopt/iterate/ │
+                     │  rollback/retire decision                           │
+                     └─────────────────────────────────────────────────────┘
+       driven by ai-engineering-company/scripts/lifecycle.py:
+       evidence ledger • four human gates • registry-driven skill routing
 ```
 
 ---
@@ -64,16 +58,15 @@ roles), plus **skill-author**, which documents the house structure for new skill
 
 | Skill | Role | Trigger | Core Output |
 |-------|------|---------|-------------|
-| **[product-engineering](./product-engineering/)** | **Product Lead** | Strategy, PRDs, prioritization, experiments, metrics | PRDs, Experiment designs, Roadmaps, Weekly updates |
+| **[ai-engineering-company](./ai-engineering-company/)** | **Engineering Company (root)** | End-to-end software delivery | Lifecycle state machine, routing, evidence ledger, gates |
+| **[product-engineering](./product-engineering/)** | **Product Lead** | Strategy, PRDs, prioritization, experiments, metrics, docs, post-launch | Plans/PRDs, docs updates, outcome reviews |
 | **[design-skill](./design-skill/)** | **Senior Designer** | UI components, design systems, accessibility, tokens | Specs, Components (React/Vue/SwiftUI/Flutter), Audits |
-| **[staff-engineer](./staff-engineer/)** | **Principal Engineer** | Code, architecture, security, performance, ADRs | Code reviews, ADRs, Refactors, Security scans |
-| **[platform-engineer](./platform-engineer/)** | **Platform Engineer** | IaC, Kubernetes, CI/CD, observability, SRE | Terraform, K8s manifests, Pipelines, Runbooks |
-| **[agentic-orchestration](./agentic-orchestration/)** | **Orchestration Lead** | Multi-agent workflows, consensus, validation | DAGs, Agent coordination, Handoffs, Checkpoints |
-| **[ai-engineering-company](./ai-engineering-company/)** | **Engineering Company** | End-to-end software delivery | Routing, delivery workflows, release guidance |
-| **[review-validation](./review-validation/)** | **Reviewer** | Review changes and validate expected behavior | Evidence-based findings and validation |
-| **[ai-engineering](./ai-engineering/)** | **AI Engineer** | Engineering work focused on AI systems | AI engineering guidance |
-| **[security-engineering](./security-engineering/)** | **Security Engineer** | Security-focused engineering work | Security engineering guidance |
-| **[skill-author](./skill-author/)** | **Skill Author** | Creating or updating repository skills | Consistent skill packages and evals |
+| **[staff-engineer](./staff-engineer/)** | **Principal Engineer** | Code, architecture, data migrations, performance, ADRs | Code, ADRs, Refactors, Migration plans |
+| **[platform-engineer](./platform-engineer/)** | **Platform Engineer** | IaC, Kubernetes, CI/CD, observability, SRE, deploy | Terraform, K8s manifests, Pipelines, Runbooks, deploy evidence |
+| **[security-engineering](./security-engineering/)** | **Security Engineer** | Threat modeling, supply chain, secrets, incidents | Threat models, security handoffs |
+| **[ai-engineering](./ai-engineering/)** | **AI Engineer** | LLM apps: prompts, RAG, tools, guardrails, evals | Eval reports, guardrail specs |
+| **[review-validation](./review-validation/)** | **Quality & Review** | Test strategy, verification, independent verdicts | Test reports, pass/pass-with-caveats/fail verdicts |
+| **[skill-author](./skill-author/)** | **Skill Author** (repo-internal) | Creating or updating repository skills | Consistent skill packages and evals |
 
 ---
 
@@ -107,11 +100,18 @@ Output: Terraform modules, K8s manifests, CI/CD pipelines, Runbooks, Cost models
 Handoff: → Staff Eng (deployment contracts), → Orchestration (deployment tasks)
 ```
 
-### 5. **Agentic Orchestration** → Coordinates *The Whole Loop*
+### 5. **AI Engineering Company (root)** → Coordinates *The Whole Loop*
 ```
-Input: Any complex task requiring multiple skills
-Output: DAG execution plans, Agent coordination, Consensus decisions, Human checkpoints
-Handoff: → All skills (delegated subtasks with compressed context)
+Input: Any build request
+Output: Lifecycle run state, evidence ledger, gate decisions, close-out summary
+Handoff: → All skills (phase instruction packs with compressed context)
+```
+
+### 6. **Review & Validation** → Verifies *It Actually Works*
+```
+Input: Build artifacts + acceptance criteria + test evidence
+Output: Test reports, independent verdicts (pass / pass-with-caveats / fail)
+Handoff: → Root orchestrator (gates), → Product (release acceptance)
 ```
 
 ---
@@ -172,9 +172,9 @@ The index was chosen as the least disruptive option.
 
 ### Scope-Tiered Execution (Cost & Latency Control)
 `ai-engineering-company` routes requests proportionally so simple tasks don't trigger heavy ceremony:
-- **Tier 1 (Fast-Path)**: Bugfixes / single-concern edits → route directly to 1 skill (`staff-engineer`, `design-skill`, or `platform-engineer`).
-- **Tier 2 (Feature)**: Multi-file features → concise plan (Human Gate 1) → 1–2 skills → targeted checks → Commit/PR Gate.
-- **Tier 3 (Full Lifecycle)**: Cross-cutting systems → full DAG via `agentic-orchestration` with compressed handoffs, weighted consensus, and 4 human gates.
+- **Tier 1 (Fast-Path)**: Bugfixes / single-concern edits → route directly to 1 specialist skill. Skip the lifecycle; commit/PR/deploy still require human approval.
+- **Tier 2 (Feature)**: Multi-file features → full lifecycle (`scripts/lifecycle.py`) with the capabilities the request implies (ui / security / ai / data) and 4 human gates.
+- **Tier 3 (System)**: Cross-cutting systems → full lifecycle plus in-phase parallel decomposition (`run-dag.py`, `consensus.py`) with compressed handoffs.
 
 ### Example: "Add Real-Time Notifications"
 
@@ -223,12 +223,13 @@ The index was chosen as the least disruptive option.
 skills/
 ├── README.md                    # ← YOU ARE HERE
 ├── skills/                      # Discovery index (symlinks to canonical skill folders)
-├── ai-engineering-company/      # Root orchestrator, routing, git/release lifecycle
+├── ai-engineering-company/      # Root orchestrator: lifecycle state machine, registry, gates
 │   ├── SKILL.md
 │   ├── universal-prompt.md
-│   ├── references/ (4 files)
-│   ├── scripts/ (5 files)
-│   └── assets/templates/ (2 files)
+│   ├── references/ (7 files)
+│   ├── scripts/ (8 files)
+│   ├── assets/ (registry.json, schemas/, templates/)
+│   └── tests/ (lifecycle state machine coverage)
 │
 ├── product-engineering/         # Product strategy, discovery, experiments
 │   ├── SKILL.md
@@ -261,18 +262,14 @@ skills/
 │   ├── evals/ (2 files)
 │   └── assets/templates/ (4 files)
 │
-├── agentic-orchestration/       # Multi-agent workflows, consensus, HITL
-│   ├── SKILL.md
-│   ├── universal-prompt.md
-│   ├── references/ (1 file)
-│   ├── scripts/ (3 files)
-│   ├── evals/ (2 files)
-│   └── assets/templates/ (4 files)
-├── review-validation/           # Review changes and validate correctness
+├── review-validation/           # QA test strategy + independent verification
 ├── ai-engineering/              # Engineering guidance for AI systems
 ├── security-engineering/        # Security engineering guidance
-└── skill-author/                # Shared structure and authoring guidance
+└── skill-author/                # Shared structure and authoring guidance (repo-internal)
 ```
+
+`agentic-orchestration` was dissolved into `ai-engineering-company` (see CHANGELOG): DAG runner,
+consensus, checkpoints, and context compression now live in the root skill's `scripts/`.
 
 ---
 
@@ -289,7 +286,7 @@ cat skills/product-engineering/universal-prompt.md
 cat skills/design-skill/universal-prompt.md
 cat skills/staff-engineer/universal-prompt.md
 cat skills/platform-engineer/universal-prompt.md
-cat skills/agentic-orchestration/universal-prompt.md
+cat skills/ai-engineering-company/universal-prompt.md
 ```
 
 ### Paste Into Your Tool
@@ -305,11 +302,12 @@ cat skills/agentic-orchestration/universal-prompt.md
 ### Deterministic Scripts (Run Anywhere)
 ```bash
 # All scripts: Python 3.10+, zero external deps
+python ai-engineering-company/scripts/lifecycle.py init "Add notifications" --repo . --capabilities ui
 python product-engineering/scripts/generate-prd.py --context "Add notifications"
 python design-skill/scripts/audit-accessibility.py --file Component.tsx
 python staff-engineer/scripts/scan-security.py --dir ./src
 python platform-engineer/scripts/validate-terraform.py --path ./infra
-python agentic-orchestration/scripts/decompose-task.py --task "Add notifications"
+python ai-engineering-company/scripts/compress-context.py --review report.md --level L3 --budget 3000
 ```
 
 ---
