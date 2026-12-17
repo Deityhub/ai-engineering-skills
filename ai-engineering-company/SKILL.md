@@ -1,57 +1,85 @@
 ---
 name: ai-engineering-company
 description: |
-  AI Engineering Company — Root entrypoint for building software. Orchestrates full lifecycle: strategy → design → build → test → deploy → release. Routes to specialized skills (Product, Design, Staff Engineer, Platform, Orchestration), delegates to parallel agents with validation loops, manages git workflow, ships to production.
+  AI Engineering Company — Root entrypoint for end-to-end software delivery. Takes any build request from intake to released-and-verified software through a state-machine lifecycle: plan → build → verify → independent review → docs → staged release → post-release outcome check. Enforces real evidence (commands, exit codes, artifacts) and four human gates; routes to specialized skills (Product, Design, Staff Engineer, Security, AI, Platform, Review) via a canonical capability registry.
 
-  **Trigger when user:** wants to build any software feature, product, or system; has an idea/problem to solve; needs end-to-end delivery from concept to production; wants agentic multi-skill execution with feedback loops; wants automated git commit/merge/release.
+  **Trigger when user:** wants to build any software feature, product, or system end to end; has an idea/problem to solve and needs it planned, built, tested, reviewed, released, and measured; wants agentic multi-skill delivery with validation loops and human approval gates; wants automated git/PR/release workflow with evidence.
 
-  **Do NOT trigger for:** single-skill tasks, pure Q&A, non-software tasks.
+  **Do NOT trigger for:** single-skill questions (route to the specialist directly), pure Q&A, non-software tasks.
 
-  Provides: scope-tiered routing, lifecycle orchestration, git/release workflow, agentic delegation with validation loops, and tool-agnostic operation across Antigravity, Claude, Codex, OpenCode, and other AI clients.
-compatibility: "python3 (scripts), git, gh (optional)"
+  Provides: lifecycle state machine (scripts/lifecycle.py), capability registry, evidence ledger, handoff contract, git/release workflow, consensus and checkpoint tooling, and tool-agnostic operation across Antigravity, Claude, Codex, OpenCode, and other AI clients.
+compatibility: "python3 >=3.10 (scripts), git, gh (optional)"
 ---
 
 # AI Engineering Company
 
-Orchestrate end-to-end software delivery across specialized skills while keeping token usage proportional to task complexity.
+Take any request from intake to released-and-verified software. This skill is the entry point and
+orchestrator; specialized skills do the domain work.
 
-## 1. Scope Tiering (Cost & Latency Control)
+## Execution model (read first)
 
-Choose the lightest tier that fits the request before spawning subagents:
+- `scripts/lifecycle.py` is the **state authority, evidence ledger, and gate enforcer**. It runs
+  no engineering work and fabricates nothing.
+- **You (the AI client) execute each phase**: load the phase's guidance, do the work with real
+  tools, then record what actually happened — real commands, real exit codes, real artifacts.
+- A phase completes only when `verify` finds successful evidence for every declared artifact.
+  Later phases cannot start until prerequisites complete and their human gates are approved.
+- Never claim a result you did not observe. Unknown stays unknown.
 
-| Tier | When to Use | Workflow |
-| :--- | :--- | :--- |
-| **Tier 1: Fast-Path** | Bugfix, single-file edit, isolated refactor, quick script | Route directly to **one** skill (`staff-engineer`, `design-skill`, or `platform-engineer`). Skip PRD, DAG, and consensus. |
-| **Tier 2: Feature** | Multi-file feature, new API/UI flow | Short plan → **Gate 1 (Plan)** → 1–2 skills in parallel → targeted tests/security/a11y → **Gate 2 (Commit/PR)**. |
-| **Tier 3: Full Lifecycle** | New product/system, cross-cutting architecture + UI + infra | Full DAG via `agentic-orchestration`: Product → Design → Staff Eng → Platform → Consensus → Human Gates. |
+## Workflow
 
-## 2. Routing to Specialized Skills
+1. **Init**: `python3 scripts/lifecycle.py init "<request>" [--repo <path>] [--capabilities ui,security,ai,data]`
+   - Select capabilities from the request: `ui` (user-facing UI), `security` (auth/sensitive data/
+     trust boundaries/public exposure), `ai` (prompts/models/RAG/tools/guardrails), `data`
+     (schema/state migrations). See [capability-registry.md](./references/capability-registry.md).
+2. **Phase loop**: `phase start <name>` prints the instruction pack (owning skill, guidance,
+   required artifacts, gate). Do the work, then `record <phase> <artifact> ...` with evidence,
+   then `verify <phase>`.
+3. **Gates**: after a gated phase completes, present its summary to the human and run
+   `approve <gate>` or `reject <gate> --reason "..."`. Gates: `plan`, `review`, `deploy`, `close`.
+4. **Close**: when all phases are completed/na and the `close` gate is approved, run `close`.
+   The run ends at **outcome verified**, not at deployment.
+5. **Resume anytime**: `status` and `resume` report exactly what to do next; state persists in
+   `<repo>/.ai-company/` (add it to the target repo's `.gitignore`).
 
-- **`product-engineering`**: Vision, PRDs, prioritization (RICE/WSJF), experiments, metrics.
-- **`design-skill`**: UI/UX specs, design tokens, WCAG 2.1 AA accessibility, components.
-- **`staff-engineer`**: Architecture, code, security reviews, performance, ADRs, refactoring.
-- **`platform-engineer`**: Terraform/IaC, Kubernetes, CI/CD, observability, SLOs, FinOps.
-- **`agentic-orchestration`**: Multi-agent DAG decomposition, compressed handoffs, weighted consensus.
+## Scope tiering
 
-For detailed routing rules and delegation contracts, read [routing-rules.md](./references/routing-rules.md) and [delegation-protocol.md](./references/delegation-protocol.md).
+- **Tier 1 — Fast path**: bugfix, single-file edit, isolated refactor. Work directly with the
+  relevant specialist skill; the lifecycle is optional overhead. Commit/PR/deploy still require
+  explicit human approval ([git-workflow.md](./references/git-workflow.md)).
+- **Tier 2 — Feature**: multi-file feature or API/UI flow. Full lifecycle with the capabilities
+  the request implies.
+- **Tier 3 — System**: new product or cross-cutting architecture. Full lifecycle plus
+  multi-agent decomposition inside phases via [run-dag.py](./scripts/run-dag.py) and
+  [consensus.py](./scripts/consensus.py).
 
-## 3. Model-Tiered Delegation (Tool-Agnostic)
+## Routing to delivery skills
 
-When your AI client supports subagents or model selection:
-- **Fast / lightweight models**: Deterministic script runs, linting, token/a11y audits, file discovery, test execution.
-- **Standard / reasoning models**: Architecture design, threat modeling, code implementation, consensus synthesis.
-- **Context compression**: Keep subagent handoff briefs concise (≤3,000 tokens: decisions, constraints, file paths, findings — never full transcripts).
+Routing is registry-driven: each phase in [assets/registry.json](./assets/registry.json) names
+its owning skill. Delivery skills: `product-engineering` (plan, docs, post-release),
+`design-skill` (UI phase), `staff-engineer` (build, data-migration), `security-engineering`
+(security phase), `ai-engineering` (AI phase), `review-validation` (verify + review),
+`platform-engineer` (release-ready, deploy). Rules: [routing-rules.md](./references/routing-rules.md).
 
-## 4. Mandatory Human Approval Gates
+## Contracts and references
 
-Never bypass explicit user confirmation for irreversible actions:
-1. **Plan Gate** *(Tier 2–3)*: Present problem, approach, acceptance criteria, risks, and rollback plan before implementing.
-2. **Commit Gate**: Summarize diff, test results, and validation findings before `git commit`.
-3. **PR Gate**: Confirm PR title, body (using project template if present), and target branch before creating a PR.
-4. **Deploy Gate**: Confirm version, rollout strategy (feature flag/canary), and rollback plan before production deploy.
+- [handoff-contract.md](./references/handoff-contract.md) — phase artifacts, evidence rules,
+  verdict vocabulary, gates, observability. Single source of truth.
+- [capability-registry.md](./references/capability-registry.md) — how the registry works.
+- [agent-systems.md](./references/agent-systems.md) — building multi-agent *products*.
+- [orchestration-patterns.md](./references/orchestration-patterns.md) — DAG/coordination patterns.
+- [git-workflow.md](./references/git-workflow.md), [release-management.md](./references/release-management.md) — branch/PR/release conventions.
 
-## 5. Scripts & Templates
+## Scripts
 
-Run scripts non-interactively using CLI flags (check `--help` first):
-- Lifecycle & Git: [full-lifecycle.py](./scripts/full-lifecycle.py), [create-pr.py](./scripts/create-pr.py), [auto-merge.py](./scripts/auto-merge.py), [tag-release.py](./scripts/tag-release.py), [deploy.py](./scripts/deploy.py)
-- Workflows & Templates: [git-workflow.md](./references/git-workflow.md), [release-management.md](./references/release-management.md), [pr-template.md](./assets/templates/pr-template.md), [release-notes.md](./assets/templates/release-notes.md)
+| Script | Purpose |
+|---|---|
+| `scripts/lifecycle.py` | State machine: init/phase/record/verify/approve/close, evidence ledger |
+| `scripts/run-dag.py` | Command-backed parallel DAGs with resume and checkpoint pausing |
+| `scripts/consensus.py` | Weighted voting, quorum, veto rules |
+| `scripts/checkpoint.py` | Human checkpoints with timeout/auto-reject/escalate |
+| `scripts/compress-context.py` | Canonical ≤3k-token handoff compression (shared by all skills) |
+| `scripts/create-pr.py`, `scripts/auto-merge.py`, `scripts/tag-release.py` | Git/PR/release helpers (gated) |
+
+Templates: [plan.md](./assets/templates/plan.md) (single plan artifact),
+[pr-template.md](./assets/templates/pr-template.md), [release-notes.md](./assets/templates/release-notes.md).

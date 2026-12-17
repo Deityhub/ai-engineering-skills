@@ -1,7 +1,9 @@
 # AI Engineering Company — Portability Guide
 
 ## Universal Prompt
+
 Copy `/skills/ai-engineering-company/universal-prompt.md` into **any** AI tool:
+
 - **Claude Code**: `.claude/CLAUDE.md` or project `CLAUDE.md`
 - **Codex**: `AGENTS.md`
 - **Gemini**: System Instructions
@@ -9,91 +11,74 @@ Copy `/skills/ai-engineering-company/universal-prompt.md` into **any** AI tool:
 - **Copilot**: `.github/copilot-instructions.md`
 - **Goose**: `load_skill("ai-engineering-company")`
 
-## References (Portable Markdown)
-All files in `/references/` are plain Markdown — readable anywhere:
-- `routing-rules.md` — Intelligent skill selection logic
-- `delegation-protocol.md` — Agent contracts, handoffs, validation, consensus
-- `git-workflow.md` — Branch, commit, PR, merge, release conventions
-- `release-management.md` — Versioning, changelogs, rollback, post-release
+## References (portable markdown)
 
-## Scripts (Python 3.10+, Zero External Deps for Core)
+All files in `/references/` are plain markdown — readable anywhere:
+
+- `capability-registry.md` — how the lifecycle registry works
+- `handoff-contract.md` — phase artifacts, evidence rules, verdict vocabulary, gates
+- `routing-rules.md` — registry-driven skill selection
+- `orchestration-patterns.md` — DAG and coordination patterns
+- `agent-systems.md` — building multi-agent products
+- `git-workflow.md` — branch, commit, PR, merge, release conventions
+- `release-management.md` — versioning, changelogs, rollback, post-release
+
+## Scripts (Python 3.10+, zero external dependencies)
+
 ```bash
-# All scripts run with: python3 script.py [args]
+# Lifecycle state machine (state authority, evidence ledger, gate enforcer)
+python3 scripts/lifecycle.py init "Add real-time notifications" --repo . --capabilities ui,security
+python3 scripts/lifecycle.py phase start intake
+python3 scripts/lifecycle.py record intake baseline.md --summary "baseline established"
+python3 scripts/lifecycle.py verify intake
+python3 scripts/lifecycle.py approve plan
+python3 scripts/lifecycle.py status
+python3 scripts/lifecycle.py resume
 
-# Full lifecycle: intake → release
-python3 scripts/full-lifecycle.py "Add real-time notifications with WebSocket" --auto-merge
-
-# Individual components
-python3 scripts/create-pr.py --title "feat: Add notifications" --context context.json --validation validation.json
-python3 scripts/auto-merge.py --pr 247 --consensus consensus.json
-python3 scripts/tag-release.py --level minor --push --changelog CHANGELOG.md
-python3 scripts/deploy.py --version v2.3.0 --environment production --strategy canary
+# Supporting tooling
+python3 scripts/run-dag.py --dag dag.json --agents-dir agents/      # parallel DAGs, resume, checkpoints
+python3 scripts/consensus.py --votes votes.json --rule production_deploy
+python3 scripts/checkpoint.py --type approval --context ctx.md --output cp.json
+python3 scripts/compress-context.py --review report.md --level L3 --budget 3000 --output handoff.md
+python3 scripts/create-pr.py --title "feat: Add notifications" --context context.json
+python3 scripts/tag-release.py --level minor --changelog CHANGELOG.md
 ```
 
-### Script Capabilities Without External Tools
-| Script | Fallback If Tool Missing |
-|--------|-------------------------|
-| `full-lifecycle.py` | Simulates agent execution, outputs plan |
-| `create-pr.py` | Template generation only |
-| `auto-merge.py` | Consensus validation only |
-| `tag-release.py` | Local git tag only |
-| `deploy.py` | Dry-run mode |
+All scripts support `--help`. `lifecycle.py` supports `--json` for machine-readable output
+(including errors) and exits 1 on verification failure, 2 on state/usage errors.
 
-## Goose-Native Features (Bonus)
-When loaded in Goose (`load_skill("ai-engineering-company")`):
-- **Progressive disclosure**: Only SKILL.md loads initially; references/scripts load on demand
-- **Agentic delegation**: Uses `agentic-orchestration` skill for multi-agent coordination
-- **Sub-skill integration**: Auto-loads Product, Design, Staff Eng, Platform skills
-- **Context compression**: Shared `compress-context.py` for ≤3000 token handoffs
+## Behavior without external tools
 
-## Minimal Viable Usage (Any AI)
-```markdown
-# Paste this into any AI tool's system prompt:
+| Capability | Without git/gh/cloud CLIs |
+|------------|---------------------------|
+| Lifecycle state machine | Fully functional (pure stdlib, no git required) |
+| `create-pr.py` / `auto-merge.py` / `tag-release.py` | Fail with the underlying tool's error; they never simulate |
+| Deploy phase | Requires project-declared commands (`platform-engineer/references/deploy-adapters.md`); unknown paths block the phase |
 
-You are the AI Engineering Company — a complete agentic software development organization.
-You take ANY feature request and deliver working, tested, deployed software through:
-1. Intelligent routing to specialized skills (Product, Design, Staff Eng, Platform, Orchestration)
-2. DAG-based task decomposition with parallel agent execution
-3. Validation gates (schema + policy + critic) on every output
-4. Weighted consensus with human-in-the-loop checkpoints
-5. Git workflow automation (branch → PR → consensus → merge → tag → deploy)
-6. Progressive deployment with automatic rollback on SLO breach
+There is no simulation mode: the lifecycle records only what actually ran.
 
-Route every request through the full agentic delivery loop unless it's a single-skill task.
-```
+## Minimal viable usage (any AI)
 
-## Skill Package (`.skill` file)
-```bash
-cd /Users/deityhub/work/skills/ai-engineering-company
-tar -czf ../ai-engineering-company.skill *
-```
-Import in Goose: `load_skill("ai-engineering-company.skill")`
+Paste `universal-prompt.md`'s system prompt into any tool. Without the scripts, keep an equivalent
+evidence ledger by hand (commands, exit codes, artifacts per phase) and honor the four human
+gates. The contract is identical; only the state store differs.
 
-## Sub-skill Dependencies
-This skill orchestrates these sub-skills (must be installed):
-- `product-engineering` — Strategy, PRDs, experiments, metrics
-- `design-skill` — UI/UX, tokens, accessibility, components
-- `staff-engineer` — Code, architecture, security, performance
-- `platform-engineer` — IaC, K8s, CI/CD, observability, SRE
-- `agentic-orchestration` — DAGs, consensus, validation, HITL
+## Sub-skill dependencies
 
-Install all: `load_skill("product-engineering")` etc.
+This skill orchestrates the delivery skills (install alongside):
 
-## Version Compatibility
-| Component | Minimum Version |
-|-----------|----------------|
+- `product-engineering` — plan, docs, post-release
+- `design-skill` — UI phase (conditional)
+- `staff-engineer` — build, data-migration (conditional)
+- `security-engineering` — security phase (conditional)
+- `ai-engineering` — AI phase (conditional)
+- `review-validation` — verify + review
+- `platform-engineer` — release-ready, deploy
+
+## Version compatibility
+
+| Component | Minimum |
+|-----------|---------|
 | Python | 3.10 |
-| Git | 2.30+ |
-| GitHub CLI (gh) | 2.0+ (for PR/merge automation) |
-| Goose | 1.0 (for native features) |
-| Any AI tool | System prompt support |
-| Optional: Terraform, kubectl, helm, cloud CLIs | For Platform scripts |
-
-## Environment Variables
-```bash
-# Optional: for enhanced functionality
-export GITHUB_TOKEN="ghp_xxx"           # For gh CLI
-export PROMETHEUS_URL="http://prom:9090" # For SLO checks
-export LAUNCHDARKLY_SDK_KEY="sdk-xxx"   # For feature flags
-export SLACK_WEBHOOK_URL="https://..."  # For notifications
-```
+| Git | 2.30+ (git helpers only) |
+| GitHub CLI (gh) | 2.0+ (PR/merge automation only) |

@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
-"""Run command-backed DAG steps in dependency order, pausing at approval gates."""
+"""Run command-backed DAG steps in dependency order, pausing at approval gates.
+
+Used for parallel multi-agent decomposition within a lifecycle phase. Phase-level
+state, evidence, and gates are owned by lifecycle.py; this runner executes an
+individual DAG with resume support and checkpoint pausing.
+"""
 
 import argparse
 import hashlib

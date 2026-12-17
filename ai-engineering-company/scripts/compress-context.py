@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Context Compressor — Shared utility for compressing agent handoffs and review reports.
-Used by both staff-engineer and agentic-orchestration skills.
+Context Compressor — Canonical shared utility for compressing agent handoffs.
+
+Single implementation used by every delivery skill (company, staff, design,
+review). Produces ≤3,000-token handoff briefs per references/handoff-contract.md.
 """
 
 import argparse

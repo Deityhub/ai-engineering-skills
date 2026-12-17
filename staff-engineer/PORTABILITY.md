@@ -47,7 +47,7 @@ counts (`total`, `by_severity`, and `by_check`). Use `--format sarif` for SARIF.
 When loaded in Goose (`load_skill("staff-engineer")`):
 - **Progressive disclosure**: Only SKILL.md loads initially; references/scripts load on demand
 - **Agentic delegation**: Use `delegate` tool with `source: "staff-engineer"` for parallel validation
-- **Context compression**: `scripts/optimize-context.py` (to be added) compresses handoffs to <3000 tokens
+- **Context compression**: the shared `ai-engineering-company/scripts/compress-context.py` compresses handoffs to <3000 tokens
 
 ## Minimal Viable Usage (Any AI)
 ```markdown

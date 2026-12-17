@@ -23,6 +23,14 @@ jobs:
           done
       - name: Run staff engineer tests
         run: python -m pytest staff-engineer/tests -q
+      - name: Run lifecycle state machine tests
+        run: python -m pytest ai-engineering-company/tests -q
+      - name: Run review triage tests
+        run: python -m pytest review-validation/tests -q
+      - name: Run product instrumentation tests
+        run: python -m pytest product-engineering/tests -q
+      - name: Run harness-backed evals
+        run: python scripts/run-evals.py
       - name: Parse all eval YAML
         run: |
           python - <<'PY'

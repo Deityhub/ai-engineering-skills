@@ -50,8 +50,7 @@ design-skill/
 │   ├── audit-accessibility.py
 │   ├── validate-tokens.py
 │   ├── generate-component.py
-│   ├── convert-to-platform.py
-│   └── compress-context.py
+│   └── convert-to-platform.py
 ├── assets/templates/            # ← COPY THESE FILES
 │   ├── component-spec.md
 │   ├── page-spec.md
@@ -127,11 +126,11 @@ python scripts/convert-to-platform.py --input ./src/components/Button.tsx --from
 
 #### Compress Context for Handoff
 ```bash
-# From review report
-python scripts/compress-context.py --input review-report.md --output handoff.md --max-tokens 2000
+# From review report (canonical shared script)
+python ../ai-engineering-company/scripts/compress-context.py --review review-report.md --output handoff.md --budget 2000
 
 # Token diff
-python scripts/compress-context.py --input new-tokens.json --diff old-tokens.json --output token-changes.md
+python ../ai-engineering-company/scripts/compress-context.py --old-tokens old-tokens.json --new-tokens new-tokens.json --output token-changes.md
 ```
 
 ---
@@ -234,8 +233,8 @@ python scripts/validate-tokens.py --dir ./src --tokens project-tokens.json --out
 For tools supporting subagents (Claude Code, custom setups):
 
 ```bash
-# 1. Coordinator creates brief
-python scripts/compress-context.py --input ./design-session --output brief.md
+# 1. Coordinator creates brief (canonical shared script)
+python ../ai-engineering-company/scripts/compress-context.py --review ./design-session --output brief.md
 
 # 2. Spawn parallel validation agents
 # Agent A: Accessibility
@@ -248,7 +247,7 @@ python scripts/validate-tokens.py --dir ./src --tokens tokens.json --output toke
 python scripts/audit-accessibility.py --dir ./src --check keyboard --output keyboard.md
 
 # 3. Coordinator builds consensus
-python scripts/compress-context.py --input consensus.md --output compressed-consensus.md
+python ../ai-engineering-company/scripts/compress-context.py --review consensus.md --output compressed-consensus.md
 ```
 
 ---

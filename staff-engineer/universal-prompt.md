@@ -342,8 +342,8 @@ python scripts/profile-performance.py --dir ./src --budget latency:p99<200ms
 # Architecture analysis
 python scripts/analyze-architecture.py --dir ./src --fail-on cycles
 
-# Context optimization
-python scripts/optimize-context.py --task "add user auth" --max-tokens 3000
+# Context compression for handoffs (canonical shared script)
+python ../ai-engineering-company/scripts/compress-context.py --review review.md --budget 3000 --output handoff.md
 
 # Refactoring suggestions
 python scripts/suggest-refactor.py --dir ./src --risk medium
@@ -351,8 +351,8 @@ python scripts/suggest-refactor.py --dir ./src --risk medium
 # Generate ADR
 python scripts/generate-adr.py --context "migrating to PostgreSQL" --output adr/0003.md
 
-# Compress context for handoff
-python scripts/compress-context.py --session ./feature-x --output handoff.md
+# Compress context for handoff (canonical shared script)
+python ../ai-engineering-company/scripts/compress-context.py --review ./feature-x/report.md --output handoff.md
 ```
 
 ---
@@ -372,10 +372,9 @@ python scripts/compress-context.py --session ./feature-x --output handoff.md
 | `scripts/scan-security.py` | SAST, secrets, deps, license, threat model |
 | `scripts/profile-performance.py` | Benchmarks, flame graphs, budgets |
 | `scripts/analyze-architecture.py` | Coupling, cycles, boundaries, hotspots |
-| `scripts/optimize-context.py` | File relevance, summarization, token budgets |
 | `scripts/suggest-refactor.py` | DRY extraction, pattern detection, risk assessment |
 | `scripts/generate-adr.py` | ADR from context, decisions, git history |
-| `scripts/compress-context.py` | Handoff summaries for agent delegation |
+| `../ai-engineering-company/scripts/compress-context.py` | Handoff summaries for agent delegation (canonical shared script) |
 | `assets/templates/` | Security review, perf baseline, refactor plan, ADR templates |
 | `PORTABILITY.md` | Tool-specific setup guide |
 

@@ -25,6 +25,12 @@ python3 scripts/check-acceptance.py --requirements requirements.md --diff <(git 
 
 # Run repository preflight
 python3 scripts/preflight-pr.py --root . --format markdown
+
+# Generate severity-grouped review feedback with per-finding fix prompts
+python3 scripts/triage-findings.py --findings findings.json --report feedback.md
+
+# Validate user fix/ignore/defer decisions and recommend a verdict
+python3 scripts/triage-findings.py --findings findings.json --decisions decisions.json --report feedback.md
 ```
 
 ## File Structure

@@ -1,5 +1,22 @@
 # Skill House Standard
 
+## Delivery catalog
+
+This repository ships a 7-skill delivery catalog orchestrated by `ai-engineering-company`:
+product-engineering, design-skill, staff-engineer, security-engineering, ai-engineering,
+review-validation, plus the root orchestrator itself. `skill-author` is repo-internal: it is used
+to maintain this repository and is never routed by the delivery lifecycle.
+
+Every delivery skill that participates in a lifecycle phase must:
+
+1. Register its phase in `ai-engineering-company/assets/registry.json` (owning skill, required
+   artifacts, gate, guidance references) — the registry is the single source of truth for phase
+   order and artifacts.
+2. Emit artifacts and verdicts per `ai-engineering-company/references/handoff-contract.md`
+   (evidence rules, severity vocabulary, `pass` / `pass-with-caveats` / `fail`).
+3. Share cross-cutting tooling from the root skill (e.g. the canonical
+   `ai-engineering-company/scripts/compress-context.py`) instead of maintaining private copies.
+
 ## Canonical package layout
 
 ```text

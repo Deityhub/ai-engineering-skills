@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "AI Engineering Company run state",
+  "type": "object",
+  "required": ["run_id", "request", "capabilities", "created_at", "updated_at", "status", "phases", "gates"],
+  "properties": {
+    "run_id": {"type": "string"},
+    "request": {"type": "string"},
+    "repo": {"type": "string"},
+    "capabilities": {"type": "array", "items": {"type": "string"}},
+    "created_at": {"type": "string"},
+    "updated_at": {"type": "string"},
+    "status": {"type": "string", "enum": ["active", "done"]},
+    "phases": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["status"],
+        "properties": {
+          "status": {"type": "string", "enum": ["pending", "running", "completed", "failed", "na"]},
+          "na_reason": {"type": ["string", "null"]},
+          "epoch": {"type": "integer", "minimum": 0, "description": "Incremented on rework; evidence from earlier epochs never satisfies verify"}
+        }
+      }
+    },
+    "gates": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["status"],
+        "properties": {
+          "status": {"type": "string", "enum": ["pending", "approved", "rejected"]},
+          "decided_at": {"type": ["string", "null"]},
+          "reason": {"type": ["string", "null"]}
+        }
+      }
+    }
+  }
+}

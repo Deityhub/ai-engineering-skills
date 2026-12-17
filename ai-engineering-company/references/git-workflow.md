@@ -473,5 +473,5 @@ jobs:
     runs-on: ubuntu-latest
     needs: [security, performance, architecture, tests, accessibility, infrastructure]
     steps:
-      - run: python skills/agentic-orchestration/scripts/consensus.py --votes votes.json --rule production_deploy
+      - run: python skills/ai-engineering-company/scripts/consensus.py --votes votes.json --rule production_deploy
 ```

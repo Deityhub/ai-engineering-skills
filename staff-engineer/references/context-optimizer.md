@@ -390,49 +390,15 @@ Fix discount stacking bug affecting premium users (reported in #1234)
 
 ---
 
-## Implementation: optimize-context.py
+## Implementation
 
-```python
-# scripts/optimize-context.py
-"""
-Usage:
-  python scripts/optimize-context.py --task "fix discount bug" --max-tokens 10000
-  python scripts/optimize-context.py --session ./feature-x --output context.md
-"""
+The reference implementation is the canonical shared compressor:
+`ai-engineering-company/scripts/compress-context.py` (relevance scoring, L1–L4 disclosure
+levels, token budgets). Do not maintain per-skill copies; handoff contracts live in
+`ai-engineering-company/references/handoff-contract.md`.
 
-class ContextOptimizer:
-    def __init__(self, repo_path: Path):
-        self.repo = repo_path
-        self.embeddings = EmbeddingModel()  # Sentence transformers or API
-        self.git = GitRepo(repo_path)
-    
-    def optimize(self, task: str, max_tokens: int = 10000) -> OptimizedContext:
-        # 1. Build file index with metadata
-        files = self._index_files()
-        
-        # 2. Score relevance
-        scored = self._score_relevance(files, task)
-        
-        # 3. Select files within budget
-        selected = self._select_files(scored, max_tokens)
-        
-        # 4. Determine disclosure level per file
-        for file in selected:
-            file.disclosure_level = self._determine_level(file, task)
-        
-        # 5. Generate output
-        return OptimizedContext(
-            task=task,
-            metadata=self._get_metadata(),
-            files=selected,
-            git_summary=self._compress_git(selected),
-            token_count=sum(f.tokens for f in selected)
-        )
-    
-    def _determine_level(self, file: ScoredFile, task: str) -> DisclosureLevel:
-        if file.score > 0.7: return DisclosureLevel.L3_IMPLEMENTATION
-        if file.score > 0.4: return DisclosureLevel.L2_SIGNATURES
-        return DisclosureLevel.L1_METADATA
+```bash
+python ai-engineering-company/scripts/compress-context.py --review review.md --level L3 --budget 3000 --output handoff.md
 ```
 
 ---

@@ -89,7 +89,7 @@ Use **NAMED TOKENS only** — NEVER magic numbers. See `references/token-referen
 
 ## Agentic Delegation Protocol
 When delegating design tasks to subagents:
-1. **Share context efficiently**: Use `scripts/compress-context.py` to summarize design decisions, token changes, and review findings
+1. **Share context efficiently**: Use the shared compressor at `../ai-engineering-company/scripts/compress-context.py` to summarize design decisions, token changes, and review findings
 2. **Validate in parallel**: Spawn multiple agents with `scripts/audit-accessibility.py` and `scripts/validate-tokens.py` on different components
 3. **Consensus on design decisions**: Use `references/design-review-protocol.md` for structured validation
 4. **Handoff**: Compressed context + token diff + component specs = minimal context waste
@@ -117,7 +117,9 @@ When delegating design tasks to subagents:
 - `scripts/generate-component.py` — Scaffold component from spec (React/Vue/HTML/SwiftUI/Flutter)
 - `scripts/validate-tokens.py` — Check token compliance (no magic numbers)
 - `scripts/convert-to-platform.py` — Transform component to target platform
-- `scripts/compress-context.py` — Summarize design decisions for agent handoff
+
+Agent-handoff compression uses the canonical shared script at
+`../ai-engineering-company/scripts/compress-context.py`.
 
 ## Assets
 - `assets/templates/component-spec.md` — Component specification template

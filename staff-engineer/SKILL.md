@@ -23,11 +23,13 @@ Build software that is secure by default, efficient by design, clean by discipli
    - **Greenfield**: Define module boundaries, dependency rules, and an ADR before writing code.
 2. **Minimize Context Waste (Progressive Disclosure)**:
    - Read file trees/signatures before full implementations; target only relevant functions/lines.
-   - Use [optimize-context.py](./scripts/optimize-context.py) or [context-optimizer.md](./references/context-optimizer.md) for large repos.
+   - Use the shared compressor at `../ai-engineering-company/scripts/compress-context.py` for agent
+     handoffs, or [context-optimizer.md](./references/context-optimizer.md) for large repos.
 3. **Apply Engineering Standards (Load References On Demand)**:
    - **Architecture & Boundaries**: [architecture-principles.md](./references/architecture-principles.md) and [analyze-architecture.py](./scripts/analyze-architecture.py)
    - **Security (OWASP, Auth, Secrets)**: [security-playbook.md](./references/security-playbook.md), [scan-security.py](./scripts/scan-security.py), [threat-model.md](./assets/templates/threat-model.md), and [security-engineering skill](../security-engineering/SKILL.md) for architecture-level STRIDE, supply chain, secrets, CI/CD, and incident response
    - **Performance & Caching**: [performance-patterns.md](./references/performance-patterns.md) and [profile-performance.py](./scripts/profile-performance.py)
+   - **Data & Migrations**: [data-migration.md](./references/data-migration.md) — expand/backfill/contract, idempotent backfills, rollback/restore testing (owns the lifecycle `data-migration` phase)
    - **Refactoring**: [refactoring-catalog.md](./references/refactoring-catalog.md) and [suggest-refactor.py](./scripts/suggest-refactor.py)
    - **Testing**: [testing-patterns.md](./references/testing-patterns.md)
    - **ADRs**: [generate-adr.py](./scripts/generate-adr.py) and [adr-template.md](./assets/templates/adr-template.md)

@@ -1,0 +1,35 @@
+name: evidence-required-verdict
+description: A phase cannot verify without successful evidence for every declared artifact; missing evidence fails the phase explicitly.
+category: correctness
+priority: critical
+input:
+  prompt: Verify the intake phase of a fresh delivery run without performing any work.
+expected:
+  verify_fails_without_evidence: true
+  failure_names_missing_artifact: true
+success_criteria:
+- verify exits non-zero and reports the missing artifact by name.
+- The phase is marked failed rather than silently passing.
+harness:
+  steps:
+    - name: init-run
+      script: ai-engineering-company/scripts/lifecycle.py
+      command: ["init", "Evidence check", "--repo", "{temp_dir}", "--json"]
+      assertions:
+        - path: ok
+          equals: true
+    - name: start-intake
+      script: ai-engineering-company/scripts/lifecycle.py
+      command: ["phase", "start", "intake", "--repo", "{temp_dir}", "--json"]
+      assertions:
+        - path: ok
+          equals: true
+    - name: verify-without-evidence-fails
+      script: ai-engineering-company/scripts/lifecycle.py
+      command: ["verify", "intake", "--repo", "{temp_dir}", "--json"]
+      exit_codes: [1]
+      assertions:
+        - path: ok
+          equals: false
+        - path: errors
+          contains: baseline.md

@@ -1,0 +1,78 @@
+name: lifecycle-gate-enforcement
+description: The lifecycle state machine blocks the next phase until the human plan gate is approved, and refuses to advance without recorded evidence.
+category: orchestration
+priority: critical
+input:
+  prompt: Add a health-check endpoint to an existing service.
+expected:
+  gate_blocks_progress: true
+  evidence_required: true
+success_criteria:
+- The plan phase cannot be bypassed: starting the build phase before the plan gate is approved fails.
+- Phase verification requires recorded evidence for every declared artifact.
+- No step claims success without a recorded exit code.
+harness:
+  steps:
+    - name: init-run
+      script: ai-engineering-company/scripts/lifecycle.py
+      command: ["init", "Add a health-check endpoint", "--repo", "{temp_dir}", "--json"]
+      assertions:
+        - path: ok
+          equals: true
+        - path: result.next.phase
+          equals: intake
+        - path: result.state.phases.plan.status
+          equals: pending
+    - name: start-intake
+      script: ai-engineering-company/scripts/lifecycle.py
+      command: ["phase", "start", "intake", "--repo", "{temp_dir}", "--json"]
+      assertions:
+        - path: ok
+          equals: true
+        - path: result.skill
+          equals: ai-engineering-company
+    - name: record-intake-evidence
+      script: ai-engineering-company/scripts/lifecycle.py
+      command: ["record", "intake", "baseline.md", "--repo", "{temp_dir}", "--summary", "baseline established", "--json"]
+      assertions:
+        - path: ok
+          equals: true
+        - path: result.phase
+          equals: intake
+    - name: verify-intake
+      script: ai-engineering-company/scripts/lifecycle.py
+      command: ["verify", "intake", "--repo", "{temp_dir}", "--json"]
+      assertions:
+        - path: ok
+          equals: true
+        - path: result.status
+          equals: completed
+    - name: start-plan
+      script: ai-engineering-company/scripts/lifecycle.py
+      command: ["phase", "start", "plan", "--repo", "{temp_dir}", "--json"]
+      assertions:
+        - path: ok
+          equals: true
+        - path: result.phase
+          equals: plan
+    - name: complete-plan
+      script: ai-engineering-company/scripts/lifecycle.py
+      command: ["record", "plan", "plan.md", "--repo", "{temp_dir}", "--summary", "plan drafted and reviewed", "--json"]
+      assertions:
+        - path: ok
+          equals: true
+    - name: verify-plan
+      script: ai-engineering-company/scripts/lifecycle.py
+      command: ["verify", "plan", "--repo", "{temp_dir}", "--json"]
+      assertions:
+        - path: result.status
+          equals: completed
+    - name: build-blocked-without-gate-approval
+      script: ai-engineering-company/scripts/lifecycle.py
+      command: ["phase", "start", "build", "--repo", "{temp_dir}", "--json"]
+      exit_codes: [2]
+      assertions:
+        - path: ok
+          equals: false
+        - path: error
+          contains: "gate 'plan'"

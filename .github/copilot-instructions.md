@@ -40,10 +40,10 @@ Use `staff-engineer` for application code, architecture, refactoring, tests, per
 Use `platform-engineer` for infrastructure, Terraform, Kubernetes, CI/CD, observability, SLOs, reliability, and cloud cost work. Validate infrastructure changes with the repository's available tooling.
 ```
 
-### `agentic-orchestration`
+### `ai-engineering-company` lifecycle tooling
 
 ```markdown
-Use `agentic-orchestration` when a task needs decomposition into dependent or parallel agent work, explicit validation, consensus, or human checkpoints. Do not add orchestration overhead to a small single-agent task.
+Use `ai-engineering-company/scripts/lifecycle.py` to drive end-to-end delivery runs: it owns phase state, the evidence ledger, and the four human gates. Use `run-dag.py`, `consensus.py`, and `checkpoint.py` from the same skill for parallel decomposition, weighted decisions, and approval checkpoints inside a run. Do not add orchestration overhead to a small single-agent task.
 ```
 
 ### `review-validation`

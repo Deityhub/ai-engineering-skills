@@ -89,6 +89,7 @@
 - [ ] Visual regression (all variants × sizes × states)
 - [ ] Accessibility audit (axe-core, manual keyboard, screen reader)
 - [ ] Token compliance (no magic numbers)
+- [ ] Analytics instrumentation (declared events fire; verify with `product-engineering/scripts/check-instrumentation.py`)
 - [ ] Cross-browser (Chrome, Firefox, Safari, Edge)
 - [ ] Cross-platform (iOS Safari, Android Chrome)
 - [ ] Dark mode (all variants)

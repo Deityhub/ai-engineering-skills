@@ -271,7 +271,7 @@ python scripts/validate-tokens.py --file Component.tsx --tokens tokens.json
 | `scripts/generate-component.py` | Scaffold component from spec |
 | `scripts/validate-tokens.py` | Check token compliance |
 | `scripts/convert-to-platform.py` | Transform to target platform |
-| `scripts/compress-context.py` | Summarize design decisions for handoff |
+| `../ai-engineering-company/scripts/compress-context.py` | Summarize design decisions for handoff (canonical shared script) |
 | `assets/templates/` | Component, page, design-system templates |
 | `PORTABILITY.md` | Tool-specific setup guide |
 

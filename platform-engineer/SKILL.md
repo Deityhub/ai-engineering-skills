@@ -32,5 +32,7 @@ Design and operate infrastructure that is declarative, observable, secure by def
 ## References, Scripts & Templates
 
 - Patterns: [iac-patterns.md](./references/iac-patterns.md), [kubernetes-patterns.md](./references/kubernetes-patterns.md)
+- SLOs, error budgets, incident response, chaos: [sre-practices.md](./references/sre-practices.md)
+- Declaring and executing project deploy/health/rollback commands (lifecycle `deploy` phase): [deploy-adapters.md](./references/deploy-adapters.md)
 - Templates: [terraform-module.tf](./assets/templates/terraform-module.tf), [helm-chart.yaml](./assets/templates/helm-chart.yaml), [slo.yaml](./assets/templates/slo.yaml), [runbook.md](./assets/templates/runbook.md)
 - Extended portable guide: [universal-prompt.md](./universal-prompt.md)
