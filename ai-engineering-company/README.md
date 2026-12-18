@@ -47,6 +47,9 @@ intake → plan[GATE] → (ui-design) (security-assurance) (ai-assurance) (data-
 - Phases, owning skills, required artifacts, and gates are declared once in
   `assets/registry.json` (see `references/capability-registry.md`).
 - Conditional phases activate via capabilities selected at `init`: `ui`, `security`, `ai`, `data`.
+- Phases are dependency-driven (`depends_on` in the registry): the conditional phases all depend
+  only on `plan`, so `runnable` lists them together and concurrent agents can run them in
+  parallel. State mutations are lock-serialized and `state.json` is written atomically.
 - Gates: `plan` (before implementation), `review` (before commit/PR), `deploy` (before
   merge/production), `close` (after post-release verification).
 
@@ -75,7 +78,7 @@ intake → plan[GATE] → (ui-design) (security-assurance) (ai-assurance) (data-
 | Script | Purpose |
 |--------|---------|
 | `lifecycle.py` | State machine: init/phase/record/verify/approve/reject/na/close; evidence ledger |
-| `run-dag.py` | Command-backed parallel DAGs with resume and checkpoint pausing |
+| `run-dag.py` | Command-backed DAGs: launches every ready node concurrently, resume + checkpoint pausing |
 | `consensus.py` | Weighted voting, quorum, veto rules for high-stakes decisions |
 | `checkpoint.py` | Human checkpoints with timeout/auto-reject/escalate |
 | `compress-context.py` | Canonical ≤3k-token handoff compression shared by all skills |

@@ -7,8 +7,17 @@ human) executes each phase, then records what actually happened with real exit
 codes and artifacts. Phases cannot complete, and later phases cannot start,
 without recorded successful evidence and approved human gates.
 
+Phases may run concurrently: a phase declares optional `depends_on` prerequisites
+in the registry (default: every earlier phase, i.e. strict sequential order).
+Phases whose dependencies are resolved may be started at the same time, so
+independent work can be handed to separate agents. All mutations take an
+exclusive lock on .ai-company/state.lock and state.json is written atomically,
+so concurrent agents cannot corrupt the run. `runnable` lists every phase that
+can start right now.
+
 State lives in <repo>/.ai-company/ (state.json + evidence.jsonl). The phase
-order, owning skills, required artifacts, and gates come from assets/registry.json.
+order, owning skills, required artifacts, dependencies, and gates come from
+assets/registry.json.
 
 Exit codes: 0 success, 1 verification failure, 2 state/usage error.
 """
@@ -16,15 +25,25 @@ Exit codes: 0 success, 1 verification failure, 2 state/usage error.
 import argparse
 import hashlib
 import json
+import os
 import sys
+import time
 import uuid
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, Iterator, List, Optional, Set, Tuple
+
+try:
+    import fcntl
+except ImportError:  # non-POSIX fallback: atomic saves only, no advisory lock
+    fcntl = None
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 DEFAULT_REGISTRY = SCRIPT_DIR.parent / "assets" / "registry.json"
 STATE_DIRNAME = ".ai-company"
+LOCK_ACQUIRE_TIMEOUT_SECONDS = 30.0
+LOCK_STALE_SECONDS = 120.0
 
 
 class LifecycleError(Exception):
@@ -61,10 +80,27 @@ def load_registry(path: Path) -> Dict[str, Any]:
     final_phase = max(registry["phases"], key=lambda p: p["order"])["name"]
     if not any(gate["after_phase"] == final_phase for gate in registry["gates"]):
         raise LifecycleError(f"Registry must define a gate after the final phase '{final_phase}'")
+    order_by_name = {phase["name"]: phase["order"] for phase in registry["phases"]}
     for phase in registry["phases"]:
         capability = phase.get("capability")
         if capability and capability not in registry["capabilities"]:
             raise LifecycleError(f"Phase '{phase['name']}' references unknown capability '{capability}'")
+        deps = phase.get("depends_on", [])
+        if not isinstance(deps, list) or not all(isinstance(dep, str) for dep in deps):
+            raise LifecycleError(f"Phase '{phase['name']}' depends_on must be a list of phase names")
+        unknown_deps = set(deps) - set(names)
+        if unknown_deps:
+            raise LifecycleError(f"Phase '{phase['name']}' depends on unknown phases: {sorted(unknown_deps)}")
+        if phase["name"] in deps:
+            raise LifecycleError(f"Phase '{phase['name']}' cannot depend on itself")
+        # A dependency on a later-ordered phase would close a cycle with the
+        # implicit "every earlier phase" edge that effective_deps applies to the
+        # target, deadlocking the run at runtime.
+        forward = [dep for dep in deps if order_by_name[dep] >= order_by_name[phase["name"]]]
+        if forward:
+            raise LifecycleError(
+                f"Phase '{phase['name']}' depends_on must reference earlier phases, got: {sorted(forward)}"
+            )
     return registry
 
 
@@ -101,7 +137,68 @@ class Lifecycle:
         assert self._state is not None
         self._state["updated_at"] = utc_now()
         self.dir.mkdir(parents=True, exist_ok=True)
-        self.state_path.write_text(json.dumps(self._state, indent=2) + "\n", encoding="utf-8")
+        tmp_path = self.dir / f"state.json.{os.getpid()}.tmp"
+        tmp_path.write_text(json.dumps(self._state, indent=2) + "\n", encoding="utf-8")
+        os.replace(tmp_path, self.state_path)
+
+    @contextmanager
+    def locked(self) -> Iterator[None]:
+        """Exclusive advisory lock serializing every state mutation across agents.
+
+        Uses flock where available; on platforms without fcntl it falls back to
+        an O_CREAT|O_EXCL lockfile with mtime-based staleness detection, so the
+        serialization guarantee holds on every supported platform.
+        """
+        self.dir.mkdir(parents=True, exist_ok=True)
+        if fcntl is not None:
+            handle = (self.dir / "state.lock").open("a+")
+            try:
+                fcntl.flock(handle.fileno(), fcntl.LOCK_EX)
+                yield
+            finally:
+                fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+                handle.close()
+            return
+        lock_path = self.dir / "state.lock"
+        deadline = time.monotonic() + LOCK_ACQUIRE_TIMEOUT_SECONDS
+        while True:
+            try:
+                fd = os.open(lock_path, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+            except FileExistsError:
+                if time.monotonic() >= deadline:
+                    raise LifecycleError(
+                        f"Could not acquire {lock_path} within "
+                        f"{LOCK_ACQUIRE_TIMEOUT_SECONDS:.0f}s; another agent holds the run lock"
+                    )
+                try:
+                    if time.time() - lock_path.stat().st_mtime > LOCK_STALE_SECONDS:
+                        # Rename first so the unlink can only ever remove the
+                        # exact inode we judged stale, never a fresh lockfile a
+                        # third process created in the meantime.
+                        stale_path = lock_path.with_name(
+                            f"{lock_path.name}.stale.{os.getpid()}.{uuid.uuid4().hex}"
+                        )
+                        os.rename(lock_path, stale_path)
+                        stale_path.unlink()
+                        continue
+                except OSError:
+                    continue
+                time.sleep(0.05)
+                continue
+            break
+        identity = f"{os.getpid()}:{uuid.uuid4().hex}"
+        try:
+            os.write(fd, identity.encode("utf-8"))
+            yield
+        finally:
+            os.close(fd)
+            try:
+                # Only remove our own lockfile; after a stale takeover the file
+                # may already belong to the new owner.
+                if lock_path.read_text(encoding="utf-8").strip() == identity:
+                    lock_path.unlink()
+            except OSError:
+                pass
 
     def evidence(self) -> List[Dict[str, Any]]:
         if not self.evidence_path.is_file():
@@ -146,6 +243,79 @@ class Lifecycle:
             "gate": phase.get("gate"),
         }
 
+    # -- dependency helpers ---------------------------------------------------
+
+    def effective_deps(self, name: str) -> List[str]:
+        """Declared depends_on when present, else every earlier active phase."""
+        order = [phase["name"] for phase in self.active_phases()]
+        if name not in order:
+            raise LifecycleError(f"Unknown or unselected phase '{name}'")
+        declared = self.phases_by_name[name].get("depends_on")
+        if declared is not None:
+            inactive = [dep for dep in declared if dep not in order]
+            if inactive:
+                raise LifecycleError(
+                    f"Phase '{name}' depends on phases not active in this run: {inactive}"
+                )
+            return list(declared)
+        return order[:order.index(name)]
+
+    def ancestors(self, name: str) -> Set[str]:
+        seen: Set[str] = set()
+        stack = [name]
+        while stack:
+            for dep in self.effective_deps(stack.pop()):
+                if dep not in seen:
+                    seen.add(dep)
+                    stack.append(dep)
+        return seen
+
+    def dependents(self, name: str) -> Set[str]:
+        reverse: Dict[str, List[str]] = {}
+        for phase in self.active_phases():
+            for dep in self.effective_deps(phase["name"]):
+                reverse.setdefault(dep, []).append(phase["name"])
+        seen: Set[str] = set()
+        stack = [name]
+        while stack:
+            for child in reverse.get(stack.pop(), []):
+                if child not in seen:
+                    seen.add(child)
+                    stack.append(child)
+        return seen
+
+    def gates_for(self, names: Set[str]) -> List[str]:
+        return [gate["name"] for gate in self.registry["gates"] if gate["after_phase"] in names]
+
+    def startable(self, name: str) -> Tuple[bool, List[str]]:
+        """True when all effective deps are resolved and ancestor gates approved."""
+        reasons: List[str] = []
+        for dep in self.effective_deps(name):
+            status = self.state["phases"][dep]["status"]
+            if status not in ("completed", "na"):
+                reasons.append(f"prerequisite '{dep}' is '{status}'")
+        for gate_name in self.gates_for(self.ancestors(name)):
+            gate = self.state["gates"][gate_name]
+            if gate["status"] != "approved":
+                reasons.append(
+                    f"human gate '{gate_name}' is '{gate['status']}' "
+                    f"(required before proceeding past '{self.gates_by_name[gate_name]['after_phase']}')"
+                )
+        return (not reasons), reasons
+
+    def runnable(self) -> Dict[str, Any]:
+        result: Dict[str, Any] = {"runnable": [], "blocked": {}}
+        for phase in self.active_phases():
+            name = phase["name"]
+            if self.state["phases"][name]["status"] != "pending":
+                continue
+            ok, reasons = self.startable(name)
+            if ok:
+                result["runnable"].append(name)
+            else:
+                result["blocked"][name] = reasons
+        return result
+
     # -- commands ------------------------------------------------------------
 
     def init(self, request: str, capabilities: Optional[List[str]] = None, force: bool = False) -> Dict[str, Any]:
@@ -156,6 +326,13 @@ class Lifecycle:
         if unknown:
             raise LifecycleError(f"Unknown capabilities: {sorted(unknown)}. Known: {sorted(self.registry['capabilities'])}")
         selected = self._select_phases(set(capabilities))
+        selected_names = {phase["name"] for phase in selected}
+        for phase in selected:
+            inactive = [dep for dep in phase.get("depends_on", []) if dep not in selected_names]
+            if inactive:
+                raise LifecycleError(
+                    f"Phase '{phase['name']}' depends on phases not selected for this run: {inactive}"
+                )
         self._state = {
             "run_id": uuid.uuid4().hex[:12],
             "request": request,
@@ -179,29 +356,33 @@ class Lifecycle:
 
     def phase_start(self, name: str) -> Dict[str, Any]:
         phases = self.active_phases()
-        index = self.phase_index(name)
+        self.phase_index(name)
         phase_state = self.state["phases"][name]
         if phase_state["status"] == "completed":
             raise LifecycleError(f"Phase '{name}' is already completed")
         if phase_state["status"] == "na":
             raise LifecycleError(f"Phase '{name}' is marked not applicable")
-        for prior in phases[:index]:
-            prior_state = self.state["phases"][prior["name"]]["status"]
-            if prior_state not in ("completed", "na"):
-                raise LifecycleError(
-                    f"Phase '{name}' blocked: prerequisite '{prior['name']}' is '{prior_state}'"
-                )
-            gate_name = prior.get("gate")
-            if gate_name:
-                gate = self.state["gates"][gate_name]
-                if gate["status"] != "approved":
-                    raise LifecycleError(
-                        f"Phase '{name}' blocked: human gate '{gate_name}' is '{gate['status']}' "
-                        f"(required before proceeding past '{prior['name']}')"
-                    )
+        ok, reasons = self.startable(name)
+        if not ok:
+            raise LifecycleError(f"Phase '{name}' blocked: {'; '.join(reasons)}")
+        # Compute the advisory siblings before mutating state, so an invalid
+        # registry hint can never leave a phase started after a failed command.
+        concurrent = [
+            other["name"] for other in phases
+            if other["name"] != name
+            and self.state["phases"][other["name"]]["status"] == "pending"
+            and self.startable(other["name"])[0]
+        ]
         phase_state["status"] = "running"
         self.save()
-        return self.instruction_pack(name)
+        result = self.instruction_pack(name)
+        if concurrent:
+            result["concurrent_with"] = concurrent
+            result["note"] = (
+                "These phases have no dependency on each other; run them concurrently in "
+                "separate agents and record each one's evidence independently."
+            )
+        return result
 
     def record(
         self,
@@ -321,8 +502,8 @@ class Lifecycle:
             raise LifecycleError(f"Unknown or unselected phase '{phase_name}'")
         if not (reason and reason.strip()):
             raise LifecycleError("Rework requires a reason (what triggered it, e.g. review findings)")
-        index = names.index(phase_name)
-        reset_names = names[index:]
+        dependents = self.dependents(phase_name)
+        reset_names = [name for name in names if name == phase_name or name in dependents]
         statuses = {name: self.state["phases"][name]["status"] for name in reset_names}
         if all(status == "pending" for status in statuses.values()):
             raise LifecycleError(f"Nothing to rework: phases from '{phase_name}' are already pending")
@@ -428,24 +609,31 @@ class Lifecycle:
                 missing = [a for a in phase["artifacts"] if a not in recorded]
                 return {"action": "continue", "phase": phase["name"], "missing_artifacts": missing,
                         "message": f"Phase '{phase['name']}' is running; record {', '.join(missing) or 'nothing'}."}
-        for index, phase in enumerate(phases):
-            if self.state["phases"][phase["name"]]["status"] != "pending":
-                continue
-            for prior in phases[:index]:
-                gate_name = prior.get("gate")
-                if not gate_name:
+        runnable: List[str] = []
+        for phase in phases:
+            name = phase["name"]
+            if self.state["phases"][name]["status"] == "pending" and self.startable(name)[0]:
+                runnable.append(name)
+        if not runnable:
+            for phase in phases:
+                name = phase["name"]
+                if self.state["phases"][name]["status"] != "pending":
                     continue
-                gate_state = self.state["gates"][gate_name]
-                if gate_state["status"] == "rejected":
-                    return {"action": "rework", "gate": gate_name, "phase": prior["name"],
-                            "message": f"Gate '{gate_name}' was rejected. Re-run from '{prior['name']}' "
-                                       f"(or an earlier phase if code must change): "
-                                       f"lifecycle.py rework <phase> --reason \"gate '{gate_name}' rejected\"."}
-                if gate_state["status"] != "approved":
-                    return {"action": "await-approval", "gate": gate_name, "phase": phase["name"],
-                            "message": f"HUMAN APPROVAL REQUIRED: gate '{gate_name}' before starting '{phase['name']}'."}
-            return {"action": "start", "phase": phase["name"],
-                    "message": f"Start phase '{phase['name']}'."}
+                for gate_name in self.gates_for(self.ancestors(name)):
+                    gate_state = self.state["gates"][gate_name]
+                    gated_phase = self.gates_by_name[gate_name]["after_phase"]
+                    if gate_state["status"] == "rejected":
+                        return {"action": "rework", "gate": gate_name, "phase": gated_phase,
+                                "message": f"Gate '{gate_name}' was rejected. Re-run from '{gated_phase}' "
+                                           f"(or an earlier phase if code must change): "
+                                           f"lifecycle.py rework <phase> --reason \"gate '{gate_name}' rejected\"."}
+                    if gate_state["status"] != "approved":
+                        return {"action": "await-approval", "gate": gate_name, "phase": name,
+                                "message": f"HUMAN APPROVAL REQUIRED: gate '{gate_name}' before starting '{name}'."}
+        if runnable:
+            return {"action": "start", "phases": runnable, "phase": runnable[0],
+                    "message": f"Start phase(s) {', '.join(runnable)}; phases without shared "
+                               f"dependencies may run concurrently in separate agents."}
         return {"action": "done", "message": "All phases resolved; run 'close' after gate approval."}
 
 
@@ -478,6 +666,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     sub.add_parser("status", parents=[common], help="Show run status")
     sub.add_parser("resume", parents=[common], help="Show the next required action")
+    sub.add_parser("runnable", parents=[common],
+                   help="List phases that can start now (fan-out point for concurrent agents)")
     sub.add_parser("registry", parents=[common], help="Print the capability registry")
 
     p_phase = sub.add_parser("phase", parents=[common], help="Phase operations")
@@ -529,6 +719,8 @@ def run_command(args: argparse.Namespace, lifecycle: Lifecycle) -> Dict[str, Any
         return lifecycle.status()
     if command == "resume":
         return lifecycle.resume()
+    if command == "runnable":
+        return lifecycle.runnable()
     if command == "registry":
         return lifecycle.registry
     if command == "phase":
@@ -560,7 +752,8 @@ def main() -> int:
     try:
         registry = load_registry(args.registry)
         lifecycle = Lifecycle(args.repo, registry)
-        result = run_command(args, lifecycle)
+        with lifecycle.locked():
+            result = run_command(args, lifecycle)
     except VerifyError as exc:
         payload = {"ok": False, "error": str(exc), "errors": exc.errors}
         if as_json:

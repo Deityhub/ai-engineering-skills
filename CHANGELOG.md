@@ -10,6 +10,17 @@ All notable changes to this project will be documented here. The project has no 
 
 ### Added
 
+- Added parallel agent execution across the delivery lifecycle: `registry.json` phases accept
+  `depends_on` (the four conditional phases depend only on `plan`), `lifecycle.py` allows
+  concurrent phase runs with flock-serialized, atomically saved state, adds a `runnable` command
+  and `concurrent_with` hints, and makes `rework` reset transitive dependents instead of an order
+  suffix. `run-dag.py` now launches every ready DAG node concurrently (`--max-parallel`), drains
+  in-flight nodes on failure, and captures per-node output under `<dag>.runs/`. Prompt-level
+  fan-out contract documented in `SKILL.md` and `references/capability-registry.md`; worked intake
+  fan-out example at `assets/dags/intake-fanout.json`. Nodes launch in their own process group
+  where POSIX `setsid` exists, and interrupt/error cleanup terminates the whole group (falling
+  back to the direct child elsewhere, and to SIGKILL when SIGTERM is ignored), so grandchildren of
+  group-owned nodes cannot outlive the run.
 - Added `ai-engineering-company/scripts/lifecycle.py`: a real lifecycle state machine (phases,
   evidence ledger, four human gates, resume) that replaces the simulated full-lifecycle script.
 - Added the canonical capability registry (`assets/registry.json`) with

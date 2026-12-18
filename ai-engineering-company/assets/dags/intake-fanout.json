@@ -1,0 +1,42 @@
+{
+  "dag_id": "intake-fanout-example",
+  "version": "1.0",
+  "description": "Example in-phase fan-out for the intake phase: four independent reconnaissance nodes run concurrently, then a checkpointed merge node combines them into baseline.md. Adapt the commands to the target repository; replace the merge node with agent work when synthesizing the baseline.",
+  "nodes": [
+    {
+      "id": "recon-repo",
+      "description": "Repository layout, tracked files, recent history",
+      "command": ["sh", "-c", "git ls-files | head -200; echo '---'; git log --oneline -15"],
+      "dependencies": [],
+      "checkpoint": false
+    },
+    {
+      "id": "recon-toolchain",
+      "description": "Detect build/test toolchain manifests",
+      "command": ["sh", "-c", "ls -1 package.json pyproject.toml setup.py requirements.txt Cargo.toml go.mod Makefile 2>/dev/null || echo 'no manifests found'"],
+      "dependencies": [],
+      "checkpoint": false
+    },
+    {
+      "id": "recon-failures",
+      "description": "Existing test/lint failures before any change",
+      "command": ["sh", "-c", "echo 'record the baseline test/lint exit codes here; placeholder prints none'; exit 0"],
+      "dependencies": [],
+      "checkpoint": false
+    },
+    {
+      "id": "recon-datastores",
+      "description": "Datastores, environments, and constraint hints",
+      "command": ["sh", "-c", "ls -1 .env* docker-compose*.yml migrations/ 2>/dev/null || echo 'none declared'"],
+      "dependencies": [],
+      "checkpoint": false
+    },
+    {
+      "id": "merge-baseline",
+      "description": "Fan-in: combine recon outputs into baseline.md (human-approved before recording)",
+      "command": ["sh", "-c", "cat <<'EOF'\nIntake baseline placeholder. Replace this node with agent-synthesized baseline.md:\n- repository layout + history\n- toolchain and build/test/run commands\n- pre-existing failures\n- datastores, environments, constraints\nEOF"],
+      "dependencies": ["recon-repo", "recon-toolchain", "recon-failures", "recon-datastores"],
+      "checkpoint": true
+    }
+  ]
+}
