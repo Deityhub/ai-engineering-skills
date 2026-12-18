@@ -1,13 +1,13 @@
 ---
 name: ai-engineering-company
 description: |
-  AI Engineering Company — Root entrypoint for end-to-end software delivery. Takes any build request from intake to released-and-verified software through a state-machine lifecycle: plan → build → verify → independent review → docs → staged release → post-release outcome check. Enforces real evidence (commands, exit codes, artifacts) and four human gates; routes to specialized skills (Product, Design, Staff Engineer, Security, AI, Platform, Review) via a canonical capability registry.
-
-  **Trigger when user:** wants to build any software feature, product, or system end to end; has an idea/problem to solve and needs it planned, built, tested, reviewed, released, and measured; wants agentic multi-skill delivery with validation loops and human approval gates; wants automated git/PR/release workflow with evidence.
-
+  AI Engineering Company — Root entrypoint for end-to-end software delivery. Takes any build request from intake to released-and-verified software through a state-machine lifecycle (plan → build → verify → independent review → docs → staged release → post-release). Enforces real evidence (commands, exit codes, artifacts) and four human gates; routes to specialized skills via a canonical capability registry.
+  
+  **Trigger when user:** wants to build any software feature, product, or system end to end; needs it planned, built, tested, reviewed, released, and measured; wants agentic multi-skill delivery with validation loops and approval gates; wants automated git/PR/release workflow.
+  
   **Do NOT trigger for:** single-skill questions (route to the specialist directly), pure Q&A, non-software tasks.
-
-  Provides: lifecycle state machine (scripts/lifecycle.py), capability registry, evidence ledger, handoff contract, git/release workflow, consensus and checkpoint tooling, and tool-agnostic operation across Antigravity, Claude, Codex, OpenCode, and other AI clients.
+  
+  Provides: lifecycle state machine (scripts/lifecycle.py), capability registry, evidence ledger, handoff contract, git/release workflow, consensus and checkpoint tooling; tool-agnostic across major AI clients.
 compatibility: "python3 >=3.10 (scripts), git, gh (optional)"
 ---
 

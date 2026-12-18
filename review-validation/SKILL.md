@@ -2,12 +2,12 @@
 name: review-validation
 description: |
   Dedicated independent critic, verifier, and quality owner. Performs in-depth code review (logic, control flow, error handling, concurrency, contracts, tests, readability) with structured findings; owns test strategy, findings triage with severity-grouped user feedback and fix prompts, and release acceptance for the delivery lifecycle.
-
-  **Trigger when user:** reviews an implementation; verifies a diff, release, specification, test, or generated output; needs acceptance traceability; runs a pre-merge or pre-PR gate; plans or executes the test strategy; triages review findings or needs fix/ignore decisions; asks for a pass, pass-with-caveats, or fail verdict.
-
+  
+  **Trigger when user:** reviews an implementation or diff; verifies a release, specification, test, or generated output; runs a pre-merge/pre-PR gate; plans or executes the test strategy; triages review findings; asks for a pass/pass-with-caveats/fail verdict.
+  
   **Do NOT trigger for:** writing the code under review (use staff-engineer), infra validation (use platform-engineer), UI/design review (use design-skill), product specs (use product-engineering), unreviewed implementation work (use staff-engineer).
-
-  Provides: evidence-backed finding protocol, verification hierarchy, acceptance traceability, command execution, docs drift checks, and deterministic preflight scripts.
+  
+  Provides: evidence-backed finding protocol, verification hierarchy, acceptance traceability, command execution, docs drift checks, deterministic preflight scripts.
 compatibility: "python3.10+, git (recommended)"
 ---
 
