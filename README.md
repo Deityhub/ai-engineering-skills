@@ -50,6 +50,7 @@ repo-internal rather than part of the delivery catalog.
                      └─────────────────────────────────────────────────────┘
        driven by ai-engineering-company/scripts/lifecycle.py:
        evidence ledger • four human gates • registry-driven skill routing
+       concurrent independent phases (runnable fan-out, locked state)
 ```
 
 ---

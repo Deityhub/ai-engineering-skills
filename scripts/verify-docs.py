@@ -88,7 +88,7 @@ def verify(root: Path) -> Tuple[int, List[str]]:
                     }:
                         subcommand = tokens[0]
                     elif script.name == "lifecycle.py" and tokens and tokens[0] in {
-                        "init", "status", "resume", "registry", "phase", "record",
+                        "init", "status", "resume", "runnable", "registry", "phase", "record",
                         "verify", "approve", "reject", "na", "rework", "close",
                     }:
                         subcommand = tokens[0]

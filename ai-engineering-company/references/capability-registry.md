@@ -10,7 +10,7 @@ and `scripts/lifecycle.py` all derive from it. Do not duplicate phase lists in p
 |---|---|
 | `gates` | The exactly-four human gates, each bound to the phase it follows (`plan`, `review`, `deploy`, `close`) |
 | `capabilities` | Conditional phase selectors: `ui`, `security`, `ai`, `data` — each maps to a phase and owning skill |
-| `phases` | Ordered phases with `skill`, `artifacts`, optional `gate`, optional `capability`, and `guidance` references |
+| `phases` | Ordered phases with `skill`, `artifacts`, optional `gate`, optional `capability`, optional `depends_on`, and `guidance` references |
 
 ## Phase order (default run)
 
@@ -31,6 +31,24 @@ Conditional phases insert after `plan` when their capability is selected at `ini
 A selected conditional phase that turns out not to apply is marked `na` with a recorded reason;
 required phases can never be skipped.
 
+## Dependencies and parallelism
+
+Each phase may declare `depends_on: [phase names]`. When absent, the phase depends on **every
+earlier active phase** (strict sequential order — the historical default, and what registries
+without `depends_on` get). `scripts/lifecycle.py` derives everything from this graph:
+
+- **Start rule**: a phase is startable when all effective dependencies are `completed` or `na` and
+  every human gate attached to an ancestor phase is approved.
+- **Concurrency**: the four conditional phases declare `depends_on: ["plan"]`, so after the plan
+  gate is approved they are mutually independent and `runnable` lists them together for concurrent
+  agents. `build` keeps the default dependency set, so it waits for all of them.
+- **Rework**: `rework <phase>` resets that phase plus its *transitive dependents* (reverse
+  dependency graph), not an order suffix — reworking `ui-design` never resets
+  `security-assurance`. On registries without `depends_on` this equals the old order-suffix reset.
+- **Discovery**: `runnable` returns every startable phase (and the reasons others are blocked);
+  `resume` returns all startable phases under `phases`.
+- **Validation**: `load_registry` rejects unknown/self `depends_on` targets and cycles.
+
 ## Rules for changing the registry
 
 1. Adding a phase requires: owning skill, artifact names, guidance references, and (if gated) a
@@ -39,4 +57,7 @@ required phases can never be skipped.
    completes, and a pending/rejected gate blocks the next phase.
 3. Skill names must match installed skill directory names.
 4. `scripts/lifecycle.py` validates registry structure on load (duplicate phases, unknown gate
-   phases, unknown capabilities) — malformed registries fail fast.
+   phases, unknown capabilities, `depends_on` pointing at later-ordered or unknown phases) —
+   malformed registries fail fast.
+5. `init` rejects a run whose selected phases declare `depends_on` on phases not selected for
+   that run (e.g. a capability phase depending on an unselected conditional phase).

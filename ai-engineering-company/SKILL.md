@@ -32,15 +32,36 @@ orchestrator; specialized skills do the domain work.
    - Select capabilities from the request: `ui` (user-facing UI), `security` (auth/sensitive data/
      trust boundaries/public exposure), `ai` (prompts/models/RAG/tools/guardrails), `data`
      (schema/state migrations). See [capability-registry.md](./references/capability-registry.md).
-2. **Phase loop**: `phase start <name>` prints the instruction pack (owning skill, guidance,
-   required artifacts, gate). Do the work, then `record <phase> <artifact> ...` with evidence,
-   then `verify <phase>`.
+2. **Phase loop**: `runnable` lists every phase that can start now. For each, `phase start <name>`
+   prints the instruction pack (owning skill, guidance, required artifacts, gate). Do the work,
+   then `record <phase> <artifact> ...` with evidence, then `verify <phase>`. When several phases
+   are runnable, run them concurrently in separate agents (next section).
 3. **Gates**: after a gated phase completes, present its summary to the human and run
    `approve <gate>` or `reject <gate> --reason "..."`. Gates: `plan`, `review`, `deploy`, `close`.
 4. **Close**: when all phases are completed/na and the `close` gate is approved, run `close`.
    The run ends at **outcome verified**, not at deployment.
 5. **Resume anytime**: `status` and `resume` report exactly what to do next; state persists in
    `<repo>/.ai-company/` (add it to the target repo's `.gitignore`).
+
+## Parallel agent execution
+
+The lifecycle is dependency-driven, not order-driven: a phase may start as soon as its registry
+dependencies (`depends_on`; default: every earlier phase) are resolved and the human gates on its
+ancestors are approved. Phases with no shared dependency therefore run concurrently.
+
+- **Fan-out**: run `python3 scripts/lifecycle.py runnable`. When it lists more than one phase,
+  spawn one concurrent agent per phase (client-native: background tasks, subagents, or separate
+  processes). Each agent owns exactly one phase — `phase start <name>`, the work, then
+  `record`/`verify` for that phase only. `phase start` also reports `concurrent_with` siblings.
+- **Fan-in**: once every spawned agent has verified its phase, re-run `runnable` (or `resume`) and
+  continue; `build` waits for all selected capability phases.
+- **Within a phase**: independent command-backed steps fan out through
+  [run-dag.py](./scripts/run-dag.py), which launches every ready DAG node at once
+  (`--max-parallel` bounds concurrency). [assets/dags/intake-fanout.json](./assets/dags/intake-fanout.json)
+  is a worked intake-reconnaissance example.
+- **Safety**: every state mutation takes an exclusive lock (`.ai-company/state.lock`) and
+  `state.json` is written atomically, so concurrent agents cannot corrupt the run. Evidence is
+  per-phase and per-artifact; agents never write each other's phases.
 
 ## Scope tiering
 
@@ -74,8 +95,8 @@ its owning skill. Delivery skills: `product-engineering` (plan, docs, post-relea
 
 | Script | Purpose |
 |---|---|
-| `scripts/lifecycle.py` | State machine: init/phase/record/verify/approve/close, evidence ledger |
-| `scripts/run-dag.py` | Command-backed parallel DAGs with resume and checkpoint pausing |
+| `scripts/lifecycle.py` | State machine: init/runnable/phase/record/verify/approve/close, evidence ledger, concurrent phases |
+| `scripts/run-dag.py` | Command-backed DAGs: launches every ready node concurrently, resume + checkpoint pausing |
 | `scripts/consensus.py` | Weighted voting, quorum, veto rules |
 | `scripts/checkpoint.py` | Human checkpoints with timeout/auto-reject/escalate |
 | `scripts/compress-context.py` | Canonical ≤3k-token handoff compression (shared by all skills) |

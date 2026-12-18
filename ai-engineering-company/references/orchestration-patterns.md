@@ -83,7 +83,13 @@ Every node declares:
 - **Dependencies**: Explicit DAG edges, not implicit
 
 #### 3. Parallelizability
-Nodes with no shared dependencies run simultaneously:
+Nodes with no shared dependencies run simultaneously. `scripts/run-dag.py` implements this: every
+ready node is launched at once via `subprocess.Popen` (bounded by `--max-parallel`, default
+unbounded); completion is polled, not blocked on. Failure drains rather than cancels: the first
+failing node stops new launches while in-flight nodes finish and record, then the run is marked
+failed with `failed_nodes`. Per-node stdout/stderr land in the runs directory
+(`<dag>.runs/`). Checkpoint nodes pause the DAG until approved but never block independent ready
+nodes. Example fan-out:
 ```
 security_review    perf_baseline    arch_review
        │                │                │

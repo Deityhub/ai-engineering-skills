@@ -36,7 +36,8 @@ python3 scripts/lifecycle.py status
 python3 scripts/lifecycle.py resume
 
 # Supporting tooling
-python3 scripts/run-dag.py --dag dag.json --agents-dir agents/      # parallel DAGs, resume, checkpoints
+python3 scripts/run-dag.py --dag dag.json --agents-dir agents/      # concurrent ready nodes, resume, checkpoints
+python3 scripts/lifecycle.py runnable                               # phases startable now (fan-out point)
 python3 scripts/consensus.py --votes votes.json --rule production_deploy
 python3 scripts/checkpoint.py --type approval --context ctx.md --output cp.json
 python3 scripts/compress-context.py --review report.md --level L3 --budget 3000 --output handoff.md
